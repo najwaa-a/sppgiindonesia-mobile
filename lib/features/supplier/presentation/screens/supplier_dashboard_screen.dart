@@ -3,6 +3,22 @@ import 'package:go_router/go_router.dart';
 import 'package:posmbg_mobile/core/theme/app_colors.dart';
 import 'package:posmbg_mobile/core/theme/app_text_styles.dart';
 import 'package:posmbg_mobile/core/widgets/custom_card.dart';
+import 'package:posmbg_mobile/features/supplier/presentation/widgets/supplier_profile_tab.dart';
+
+// TODO: Ganti data dummy dengan data Shipment berstatus COMPLETED dari Supabase.
+class _RiwayatItem {
+  final String orderNumber;
+  final String kitchenName;
+  final String items;
+  final String completedTime;
+
+  const _RiwayatItem({
+    required this.orderNumber,
+    required this.kitchenName,
+    required this.items,
+    required this.completedTime,
+  });
+}
 
 /// Dashboard Utama Role Mitra Supplier Pangan
 class SupplierDashboardScreen extends StatefulWidget {
@@ -15,205 +31,340 @@ class SupplierDashboardScreen extends StatefulWidget {
 class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   int _selectedIndex = 0;
 
+  static const List<_RiwayatItem> _dummyRiwayat = [
+    _RiwayatItem(
+      orderNumber: 'ORD-20261122-001',
+      kitchenName: 'Dapur MBG Purwokerto 01',
+      items: 'Beras Rojolele 100 Kg, Wortel 25 Kg',
+      completedTime: 'Hari ini, 04:45 WIB',
+    ),
+    _RiwayatItem(
+      orderNumber: 'ORD-20261121-003',
+      kitchenName: 'Dapur MBG Banyumas 02',
+      items: 'Daging Ayam 50 Kg, Telur 30 Kg',
+      completedTime: 'Kemarin, 05:10 WIB',
+    ),
+    _RiwayatItem(
+      orderNumber: 'ORD-20261120-002',
+      kitchenName: 'Dapur MBG Cilacap 01',
+      items: 'Sayur Bayam 40 Kg, Tempe 20 Kg',
+      completedTime: '20 Nov 2026, 05:00 WIB',
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Koperasi Tani Makmur',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            Text(
-              'Supplier Pangan Terverifikasi',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary.withValues(alpha: 0.8)),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_none),
-            onPressed: () {},
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () => context.go('/'),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Banner Ringkasan Pengiriman Hari Ini
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.secondaryNavy, AppColors.darkNavy],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
+        title: _selectedIndex == 0
+            ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Pengantaran Bahan Hari Ini',
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                    'Koperasi Tani Makmur',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    '3 Pesanan Masuk (2 Wajib Subuh)',
+                  Text(
+                    'Supplier Pangan Terverifikasi',
                     style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      color: AppColors.textSecondary.withValues(alpha: 0.8),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.accentAmber,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          '1 Sedang Dikirim',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          '2 Perlu Dikemas',
-                          style: TextStyle(fontSize: 11, color: Colors.white),
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
+              )
+            : Text(
+                _selectedIndex == 1 ? 'Riwayat Pengiriman' : 'Profil',
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-            ),
-            const SizedBox(height: 24),
-
-            // Fitur Supplier Lapangan
-            Text('Manajemen Order Supplier', style: AppTextStyles.headingSmall),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildSupplierTile(
-                    title: 'Pesanan Masuk',
-                    subtitle: 'Checklist PO dari Dapur',
-                    icon: Icons.inbox_outlined,
-                    color: AppColors.primaryNavy,
-                    onTap: () => context.push('/supplier/incoming-orders'),
-                  ),
+        actions: _selectedIndex == 0
+            ? [
+                IconButton(
+                  icon: const Icon(Icons.notifications_none),
+                  onPressed: () {},
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildSupplierTile(
-                    title: 'Status Pengiriman',
-                    subtitle: 'Kemas & Kirim Armada',
-                    icon: Icons.local_shipping_outlined,
-                    color: AppColors.accentAmber,
-                    onTap: () => context.push('/supplier/shipment'),
-                  ),
+                IconButton(
+                  icon: const Icon(Icons.logout),
+                  onPressed: () => context.go('/'),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _buildSupplierTile(
-              title: 'Upload Bukti Serah Terima (PoD)',
-              subtitle: 'Foto bukti timbangan & tanda tangan penerima di dapur',
-              icon: Icons.camera_alt_outlined,
-              color: AppColors.successGreen,
-              onTap: () => context.push('/supplier/proof-of-delivery'),
-            ),
-            const SizedBox(height: 24),
-
-            // Order Terdekat
-            Text('Jadwal Pengantaran Prioritas', style: AppTextStyles.headingSmall),
-            const SizedBox(height: 12),
-            CustomCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Dapur MBG Purwokerto 01',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.accentAmber.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'Tiba 04:30 WIB',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Text('Barang: Beras Rojolele 100 Kg, Wortel 25 Kg', style: TextStyle(fontSize: 13)),
-                  const Divider(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Status: Diproses', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                      ElevatedButton(
-                        onPressed: () => context.push('/supplier/shipment'),
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          minimumSize: Size.zero,
-                        ),
-                        child: const Text('Update Status', style: TextStyle(fontSize: 12)),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+              ]
+            : null,
       ),
+      body: _buildBody(),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         onTap: (index) {
           setState(() => _selectedIndex = index);
-          if (index == 1) context.push('/supplier/incoming-orders');
-          if (index == 2) context.push('/supplier/shipment');
-          if (index == 3) context.push('/supplier/proof-of-delivery');
         },
         selectedItemColor: AppColors.primaryNavy,
         unselectedItemColor: AppColors.textSecondary,
         type: BottomNavigationBarType.fixed,
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Beranda'),
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'Order Masuk'),
-          BottomNavigationBarItem(icon: Icon(Icons.local_shipping), label: 'Pengiriman'),
-          BottomNavigationBarItem(icon: Icon(Icons.camera_alt), label: 'Bukti Kirim'),
+          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'Riwayat'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
         ],
       ),
     );
+  }
+
+  Widget _buildBody() {
+    switch (_selectedIndex) {
+      case 0:
+        return _buildBeranda();
+      case 1:
+        return _buildRiwayat();
+      case 2:
+        return _buildProfil();
+      default:
+        return _buildBeranda();
+    }
+  }
+
+  Widget _buildBeranda() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Banner Ringkasan Pengiriman Hari Ini
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [AppColors.secondaryNavy, AppColors.darkNavy],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Pengantaran Bahan Hari Ini',
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  '3 Pesanan Masuk (2 Wajib Subuh)',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentAmber,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        '1 Sedang Dikirim',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        '2 Perlu Dikemas',
+                        style: TextStyle(fontSize: 11, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // Fitur Supplier Lapangan
+          Text('Manajemen Order Supplier', style: AppTextStyles.headingSmall),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildSupplierTile(
+                  title: 'Pesanan Masuk',
+                  subtitle: 'Checklist PO dari Dapur',
+                  icon: Icons.inbox_outlined,
+                  color: AppColors.primaryNavy,
+                  onTap: () => context.push('/supplier/incoming-orders'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildSupplierTile(
+                  title: 'Status Pengiriman',
+                  subtitle: 'Kemas & Kirim Armada',
+                  icon: Icons.local_shipping_outlined,
+                  color: AppColors.accentAmber,
+                  onTap: () => context.push('/supplier/shipment'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _buildSupplierTile(
+            title: 'Upload Bukti Serah Terima (PoD)',
+            subtitle: 'Foto bukti timbangan & tanda tangan penerima di dapur',
+            icon: Icons.camera_alt_outlined,
+            color: AppColors.successGreen,
+            onTap: () => context.push('/supplier/proof-of-delivery'),
+          ),
+          const SizedBox(height: 24),
+
+          // Order Terdekat
+          Text('Jadwal Pengantaran Prioritas', style: AppTextStyles.headingSmall),
+          const SizedBox(height: 12),
+          CustomCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Dapur MBG Purwokerto 01',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentAmber.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'Tiba 04:30 WIB',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text('Barang: Beras Rojolele 100 Kg, Wortel 25 Kg', style: TextStyle(fontSize: 13)),
+                const Divider(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Status: Diproses', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    ElevatedButton(
+                      onPressed: () => context.push('/supplier/shipment'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        minimumSize: Size.zero,
+                      ),
+                      child: const Text('Update Status', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRiwayat() {
+    if (_dummyRiwayat.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24.0),
+          child: Text(
+            'Belum ada pengiriman yang selesai',
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16.0),
+      itemCount: _dummyRiwayat.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final item = _dummyRiwayat[index];
+        return CustomCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.kitchenName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.successGreen.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'Selesai',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.successGreen,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Barang: ${item.items}',
+                style: const TextStyle(fontSize: 13),
+              ),
+              const Divider(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Order: ${item.orderNumber}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    item.completedTime,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildProfil() {
+    return const SupplierProfileTab();
   }
 
   Widget _buildSupplierTile({

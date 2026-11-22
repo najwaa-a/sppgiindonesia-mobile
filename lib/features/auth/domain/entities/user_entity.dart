@@ -5,6 +5,8 @@ class UserEntity {
   final String email;
   final String role; // 'kitchen' atau 'supplier'
   final String? token;
+  final String? phone;
+  final String? photoUrl;
 
   const UserEntity({
     required this.id,
@@ -12,6 +14,8 @@ class UserEntity {
     required this.email,
     required this.role,
     this.token,
+    this.phone,
+    this.photoUrl,
   });
 
   bool get isKitchen => role.toLowerCase() == 'kitchen';
