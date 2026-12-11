@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:posmbg_mobile/core/constants/app_constants.dart';
 import 'package:posmbg_mobile/core/theme/app_colors.dart';
 import 'package:posmbg_mobile/core/theme/app_text_styles.dart';
 import 'package:posmbg_mobile/core/widgets/custom_card.dart';
+import 'package:posmbg_mobile/features/profile/data/models/profile_model.dart';
+import 'package:posmbg_mobile/features/profile/data/repositories/profile_repository_impl.dart';
+import 'package:posmbg_mobile/features/profile/domain/entities/profile_entity.dart';
 import 'package:posmbg_mobile/features/supplier/presentation/widgets/supplier_profile_tab.dart';
 
 // TODO: Ganti data dummy dengan data Shipment berstatus COMPLETED dari Supabase.
@@ -30,6 +34,29 @@ class SupplierDashboardScreen extends StatefulWidget {
 
 class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   int _selectedIndex = 0;
+  ProfileEntity _profile = ProfileModel.defaultForRole(AppConstants.roleSupplier);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final loaded = await ProfileRepositoryImpl().getProfile(
+        fallbackRole: AppConstants.roleSupplier,
+      );
+      if (!mounted) return;
+      setState(() => _profile = loaded);
+    } catch (_) {}
+  }
+
+  Future<void> _handleAppBarLogout() async {
+    await ProfileRepositoryImpl().logout();
+    if (!mounted) return;
+    context.go('/');
+  }
 
   static const List<_RiwayatItem> _dummyRiwayat = [
     _RiwayatItem(
@@ -57,21 +84,24 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
     return Scaffold(
       appBar: AppBar(
         title: _selectedIndex == 0
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Koperasi Tani Makmur',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    'Supplier Pangan Terverifikasi',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary.withValues(alpha: 0.8),
+            ? GestureDetector(
+                onTap: () => setState(() => _selectedIndex = 2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _profile.fullName,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
-                  ),
-                ],
+                    Text(
+                      _profile.roleLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ],
+                ),
               )
             : Text(
                 _selectedIndex == 1 ? 'Riwayat Pengiriman' : 'Profil',
@@ -85,7 +115,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
                 ),
                 IconButton(
                   icon: const Icon(Icons.logout),
-                  onPressed: () => context.go('/'),
+                  onPressed: _handleAppBarLogout,
                 ),
               ]
             : null,
@@ -364,7 +394,11 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   }
 
   Widget _buildProfil() {
-    return const SupplierProfileTab();
+    return SupplierProfileTab(
+      onProfileUpdated: (updated) {
+        setState(() => _profile = updated);
+      },
+    );
   }
 
   Widget _buildSupplierTile({

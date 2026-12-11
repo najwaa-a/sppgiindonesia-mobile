@@ -7,6 +7,7 @@ import 'package:posmbg_mobile/features/kitchen/catalog/presentation/screens/cata
 import 'package:posmbg_mobile/features/kitchen/presentation/screens/kitchen_dashboard_screen.dart';
 import 'package:posmbg_mobile/features/kitchen/purchase_order/presentation/screens/purchase_order_screen.dart';
 import 'package:posmbg_mobile/features/kitchen/receipt_confirmation/presentation/screens/receipt_confirmation_screen.dart';
+import 'package:posmbg_mobile/features/profile/presentation/screens/profile_screen.dart';
 import 'package:posmbg_mobile/features/supplier/incoming_orders/presentation/screens/incoming_orders_screen.dart';
 import 'package:posmbg_mobile/features/supplier/presentation/screens/supplier_dashboard_screen.dart';
 import 'package:posmbg_mobile/features/supplier/proof_of_delivery/presentation/screens/proof_of_delivery_screen.dart';
@@ -34,6 +35,12 @@ class AppRouter {
       GoRoute(
         path: '/register',
         builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => ProfileScreen(
+          role: state.uri.queryParameters['role'],
+        ),
       ),
 
       // Role 1: Dapur MBG Routes

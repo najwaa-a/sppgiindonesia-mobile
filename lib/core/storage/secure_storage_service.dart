@@ -24,6 +24,14 @@ class SecureStorageService {
     return await _storage.read(key: AppConstants.keyUserRole);
   }
 
+  Future<void> saveUserData(String userDataJson) async {
+    await _storage.write(key: AppConstants.keyUserData, value: userDataJson);
+  }
+
+  Future<String?> getUserData() async {
+    return await _storage.read(key: AppConstants.keyUserData);
+  }
+
   Future<void> clearAll() async {
     await _storage.deleteAll();
   }

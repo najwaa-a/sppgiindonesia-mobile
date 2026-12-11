@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:posmbg_mobile/core/constants/app_constants.dart';
 import 'package:posmbg_mobile/core/theme/app_colors.dart';
 import 'package:posmbg_mobile/core/theme/app_text_styles.dart';
+import 'package:posmbg_mobile/features/profile/data/datasources/profile_local_datasource.dart';
+import 'package:posmbg_mobile/features/profile/data/models/profile_model.dart';
 
 /// Halaman Home / Welcoming Onboarding SPPGIndonesia Mobile
 /// Terdiri dari 3 halaman swipeable:
@@ -49,6 +51,15 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _isLoading = true);
       // Simulasi delay login
       await Future.delayed(const Duration(milliseconds: 500));
+
+      final localSource = ProfileLocalDataSource();
+      final existing = await localSource.getCachedProfile(_selectedRole) ??
+          ProfileModel.defaultForRole(_selectedRole);
+      final updated = ProfileModel.fromEntity(
+        existing.copyWith(email: _emailController.text.trim()),
+      );
+      await localSource.cacheProfile(updated);
+
       if (!mounted) return;
       setState(() => _isLoading = false);
 

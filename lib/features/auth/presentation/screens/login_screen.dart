@@ -4,6 +4,8 @@ import 'package:posmbg_mobile/core/constants/app_constants.dart';
 import 'package:posmbg_mobile/core/theme/app_colors.dart';
 import 'package:posmbg_mobile/core/theme/app_text_styles.dart';
 import 'package:posmbg_mobile/core/widgets/custom_button.dart';
+import 'package:posmbg_mobile/features/profile/data/datasources/profile_local_datasource.dart';
+import 'package:posmbg_mobile/features/profile/data/models/profile_model.dart';
 
 /// Layar Login dengan deteksi role (Dapur MBG / Supplier)
 class LoginScreen extends StatefulWidget {
@@ -27,9 +29,17 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
     if (_formKey.currentState?.validate() ?? false) {
-      // Simulasi routing berdasarkan role
+      final localSource = ProfileLocalDataSource();
+      final existing = await localSource.getCachedProfile(_selectedRole) ??
+          ProfileModel.defaultForRole(_selectedRole);
+      final updated = ProfileModel.fromEntity(
+        existing.copyWith(email: _emailController.text.trim()),
+      );
+      await localSource.cacheProfile(updated);
+
+      if (!mounted) return;
       if (_selectedRole == AppConstants.roleKitchen) {
         context.go('/kitchen/dashboard');
       } else {

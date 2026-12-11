@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:posmbg_mobile/core/constants/app_constants.dart';
 import 'package:posmbg_mobile/core/theme/app_colors.dart';
 import 'package:posmbg_mobile/core/theme/app_text_styles.dart';
 import 'package:posmbg_mobile/core/widgets/custom_card.dart';
 import 'package:posmbg_mobile/features/kitchen/presentation/widgets/kitchen_profile_tab.dart';
+import 'package:posmbg_mobile/features/profile/data/models/profile_model.dart';
+import 'package:posmbg_mobile/features/profile/data/repositories/profile_repository_impl.dart';
+import 'package:posmbg_mobile/features/profile/domain/entities/profile_entity.dart';
 
 class _KitchenHistoryItem {
   final String purchaseOrder;
@@ -29,6 +33,23 @@ class KitchenDashboardScreen extends StatefulWidget {
 
 class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
   int _selectedIndex = 0;
+  ProfileEntity _profile = ProfileModel.defaultForRole(AppConstants.roleKitchen);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final loaded = await ProfileRepositoryImpl().getProfile(
+        fallbackRole: AppConstants.roleKitchen,
+      );
+      if (!mounted) return;
+      setState(() => _profile = loaded);
+    } catch (_) {}
+  }
 
   static const List<_KitchenHistoryItem> _dummyHistory = [
     _KitchenHistoryItem(
@@ -56,11 +77,21 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: _selectedIndex == 0
-            ? const Padding(
-                padding: EdgeInsets.all(8),
-                child: CircleAvatar(
-                  backgroundColor: AppColors.primaryNavy,
-                  child: Icon(Icons.person, color: Colors.white),
+            ? Padding(
+                padding: const EdgeInsets.all(8),
+                child: InkWell(
+                  onTap: () => setState(() => _selectedIndex = 2),
+                  borderRadius: BorderRadius.circular(20),
+                  child: CircleAvatar(
+                    backgroundColor: AppColors.primaryNavy,
+                    backgroundImage:
+                        (_profile.photoUrl != null && _profile.photoUrl!.isNotEmpty)
+                            ? NetworkImage(_profile.photoUrl!)
+                            : null,
+                    child: (_profile.photoUrl != null && _profile.photoUrl!.isNotEmpty)
+                        ? null
+                        : const Icon(Icons.person, color: Colors.white),
+                  ),
                 ),
               )
             : null,
@@ -68,9 +99,9 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Dapur MBG Purwokerto 01',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  Text(
+                    _profile.fullName,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   Text(
                     'Petugas: Koki Lapangan',
@@ -109,7 +140,11 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
       case 1:
         return _buildHistory();
       case 2:
-        return const KitchenProfileTab();
+        return KitchenProfileTab(
+          onProfileUpdated: (updated) {
+            setState(() => _profile = updated);
+          },
+        );
       default:
         return _buildHome();
     }

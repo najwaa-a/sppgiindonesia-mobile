@@ -4,6 +4,8 @@ import 'package:posmbg_mobile/core/constants/app_constants.dart';
 import 'package:posmbg_mobile/core/theme/app_colors.dart';
 import 'package:posmbg_mobile/core/theme/app_text_styles.dart';
 import 'package:posmbg_mobile/core/widgets/custom_button.dart';
+import 'package:posmbg_mobile/features/profile/data/datasources/profile_local_datasource.dart';
+import 'package:posmbg_mobile/features/profile/data/models/profile_model.dart';
 
 /// Layar Registrasi Akun Lapangan (Dapur MBG & Supplier)
 class RegisterScreen extends StatefulWidget {
@@ -30,8 +32,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _handleRegister() {
+  Future<void> _handleRegister() async {
     if (_formKey.currentState?.validate() ?? false) {
+      final base = ProfileModel.defaultForRole(_selectedRole);
+      final registered = ProfileModel.fromEntity(
+        base.copyWith(
+          fullName: _nameController.text.trim(),
+          email: _emailController.text.trim(),
+          phone: _phoneController.text.trim(),
+        ),
+      );
+      await ProfileLocalDataSource().cacheProfile(registered);
+
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Pendaftaran berhasil! Silakan masuk dengan akun baru Anda.'),

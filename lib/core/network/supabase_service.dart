@@ -4,10 +4,19 @@ import '../constants/supabase_tables.dart';
 
 /// Service terpusat untuk interaksi dengan Supabase (Auth, Database, Storage)
 class SupabaseService {
+  static bool get isInitialized {
+    try {
+      Supabase.instance.client;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static SupabaseClient get client => Supabase.instance.client;
 
   // --- AUTHENTICATION ---
-  static User? get currentUser => client.auth.currentUser;
+  static User? get currentUser => isInitialized ? client.auth.currentUser : null;
   static bool get isAuthenticated => currentUser != null;
 
   /// Registrasi pengguna baru dengan metadata role ('kitchen' / 'supplier')
@@ -55,11 +64,13 @@ class SupabaseService {
 
   /// Logout sesi
   static Future<void> signOut() async {
+    if (!isInitialized) return;
     await client.auth.signOut();
   }
 
   /// Ambil role user dari tabel profiles
   static Future<String?> getUserRole(String userId) async {
+    if (!isInitialized) return null;
     try {
       final data = await client
           .from(SupabaseTables.profiles)
@@ -70,6 +81,39 @@ class SupabaseService {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Ambil data profil lengkap user dari tabel profiles
+  static Future<Map<String, dynamic>?> getUserProfile(String userId) async {
+    if (!isInitialized) return null;
+    try {
+      return await client
+          .from(SupabaseTables.profiles)
+          .select()
+          .eq('id', userId)
+          .maybeSingle();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Simpan atau perbarui profil user pada tabel profiles
+  static Future<Map<String, dynamic>?> upsertUserProfile(
+    Map<String, dynamic> profileData,
+  ) async {
+    if (!isInitialized) return null;
+    final result = await client
+        .from(SupabaseTables.profiles)
+        .upsert(profileData)
+        .select()
+        .maybeSingle();
+    return result;
+  }
+
+  /// Perbarui password akun yang sedang masuk
+  static Future<void> updatePassword(String newPassword) async {
+    if (!isInitialized || !isAuthenticated) return;
+    await client.auth.updateUser(UserAttributes(password: newPassword));
   }
 
   // --- DATABASE HELPERS ---
