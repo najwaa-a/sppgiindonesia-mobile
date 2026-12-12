@@ -1,3 +1,5 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:posmbg_mobile/core/network/supabase_service.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:posmbg_mobile/core/constants/app_constants.dart';
@@ -22,6 +24,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   String _selectedRole = AppConstants.roleKitchen;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -33,13 +36,35 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _handleRegister() async {
-    if (_formKey.currentState?.validate() ?? false) {
+    if (_isLoading) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() => _isLoading = true);
+
+    final fullName = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final phone = _phoneController.text.trim();
+    final password = _passwordController.text;
+
+    try {
+      if (SupabaseService.isInitialized) {
+        await SupabaseService.signUp(
+          email: email,
+          password: password,
+          fullName: fullName,
+          role: _selectedRole,
+          phone: phone,
+        );
+      }
+
       final base = ProfileModel.defaultForRole(_selectedRole);
       final registered = ProfileModel.fromEntity(
         base.copyWith(
-          fullName: _nameController.text.trim(),
-          email: _emailController.text.trim(),
-          phone: _phoneController.text.trim(),
+          fullName: fullName,
+          email: email,
+          phone: phone,
+          entityCode: '',
+          address: '',
         ),
       );
       await ProfileLocalDataSource().cacheProfile(registered);
@@ -52,6 +77,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       );
       context.pop();
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal daftar: ${e.message}'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Akun masuk Auth, tapi gagal simpan ke tabel profiles: ${e.message}'),
+          backgroundColor: Colors.orange.shade800,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Terjadi kesalahan: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
