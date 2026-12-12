@@ -42,6 +42,7 @@ class SupabaseService {
       await client.from(SupabaseTables.profiles).upsert({
         'id': response.user!.id,
         'full_name': fullName,
+        'email': email,
         'role': role,
         'phone': phone,
         'created_at': DateTime.now().toIso8601String(),
