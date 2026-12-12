@@ -74,6 +74,7 @@ class ProfileModel extends ProfileEntity {
     return {
       'id': id,
       'full_name': fullName,
+      'email': email,
       'role': role,
       'phone': phone,
       if (address != null) 'address': address,
