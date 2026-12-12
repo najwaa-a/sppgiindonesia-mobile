@@ -1,3 +1,6 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:posmbg_mobile/core/network/supabase_service.dart';
+import 'package:posmbg_mobile/features/profile/data/datasources/profile_remote_datasource.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:posmbg_mobile/core/constants/app_constants.dart';
@@ -21,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   String _selectedRole = AppConstants.roleKitchen;
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -30,21 +34,64 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleLogin() async {
-    if (_formKey.currentState?.validate() ?? false) {
+    if (_isLoading) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() => _isLoading = true);
+
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    try {
+      String effectiveRole = _selectedRole;
       final localSource = ProfileLocalDataSource();
-      final existing = await localSource.getCachedProfile(_selectedRole) ??
-          ProfileModel.defaultForRole(_selectedRole);
-      final updated = ProfileModel.fromEntity(
-        existing.copyWith(email: _emailController.text.trim()),
-      );
-      await localSource.cacheProfile(updated);
+
+      if (SupabaseService.isInitialized) {
+        await SupabaseService.signIn(
+          email: email,
+          password: password,
+        );
+
+        final remoteProfile = await ProfileRemoteDataSource()
+            .fetchCurrentProfile(fallbackRole: _selectedRole);
+
+        if (remoteProfile != null) {
+          effectiveRole = remoteProfile.role;
+          await localSource.cacheProfile(remoteProfile);
+        }
+      } else {
+        final existing = await localSource.getCachedProfile(_selectedRole) ??
+            ProfileModel.defaultForRole(_selectedRole);
+        final updated = ProfileModel.fromEntity(
+          existing.copyWith(email: email),
+        );
+        await localSource.cacheProfile(updated);
+      }
 
       if (!mounted) return;
-      if (_selectedRole == AppConstants.roleKitchen) {
+      if (effectiveRole == AppConstants.roleKitchen) {
         context.go('/kitchen/dashboard');
       } else {
         context.go('/supplier/dashboard');
       }
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal masuk: ${e.message}'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Terjadi kesalahan: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
