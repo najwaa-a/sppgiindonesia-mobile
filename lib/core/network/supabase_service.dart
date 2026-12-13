@@ -1,6 +1,6 @@
-import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/supabase_tables.dart';
+import 'package:flutter/foundation.dart';
 
 /// Service terpusat untuk interaksi dengan Supabase (Auth, Database, Storage)
 class SupabaseService {
@@ -85,15 +85,18 @@ class SupabaseService {
   }
 
   /// Ambil data profil lengkap user dari tabel profiles
-  static Future<Map<String, dynamic>?> getUserProfile(String userId) async {
+  static Future? getUserProfile(String userId) async {
     if (!isInitialized) return null;
     try {
-      return await client
+      final res = await client
           .from(SupabaseTables.profiles)
           .select()
           .eq('id', userId)
           .maybeSingle();
-    } catch (_) {
+      debugPrint('RAW PROFILE ROW ($userId): $res');
+      return res;
+    } catch (e) {
+      debugPrint('ERROR GET PROFILE: $e');
       return null;
     }
   }
