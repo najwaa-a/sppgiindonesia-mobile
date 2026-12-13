@@ -44,10 +44,10 @@ class ProfileModel extends ProfileEntity {
       email: (json['email'] ?? '').toString(),
       role: effectiveRole,
       phone: (json['phone'] ?? '').toString(),
-      address: json['address'] as String?,
-      entityCode: json['entity_code'] as String?,
-      photoUrl: json['photo_url'] as String?,
-      isVerified: json['is_verified'] as bool? ?? true,
+      address: json['address']?.toString(),
+      entityCode: json['entity_code']?.toString(),
+      photoUrl: (json['photo_url'] ?? json['avatar_url'])?.toString(),
+      isVerified: json['is_verified'] is bool ? json['is_verified'] as bool : true,
       updatedAt: json['updated_at'] != null
           ? DateTime.tryParse(json['updated_at'].toString())
           : null,
