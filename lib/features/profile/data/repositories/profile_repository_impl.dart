@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import '../../domain/entities/profile_entity.dart';
 import '../../domain/repositories/profile_repository.dart';
 import '../datasources/profile_local_datasource.dart';
 import '../datasources/profile_remote_datasource.dart';
 import '../models/profile_model.dart';
+import 'package:posmbg_mobile/core/network/supabase_service.dart';
 
 /// Implementasi ProfileRepository dengan sinkronisasi Supabase & cache lokal
 class ProfileRepositoryImpl implements ProfileRepository {
@@ -15,7 +17,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
   })  : _localDataSource = localDataSource ?? ProfileLocalDataSource(),
         _remoteDataSource = remoteDataSource ?? ProfileRemoteDataSource();
 
-  @override
+@override
   Future<ProfileEntity> getProfile({required String fallbackRole}) async {
     if (_remoteDataSource.isAvailable) {
       try {
@@ -26,13 +28,16 @@ class ProfileRepositoryImpl implements ProfileRepository {
           await _localDataSource.cacheProfile(remoteProfile);
           return remoteProfile;
         }
-      } catch (_) {
-        // Lanjutkan ke cache lokal jika remote gagal diakses
+      } catch (e) {
+        debugPrint('ERROR REPO GET PROFILE: $e');
       }
     }
 
     final cached = await _localDataSource.getCachedProfile(fallbackRole);
-    if (cached != null) return cached;
+    if (cached != null &&
+        (!SupabaseService.isInitialized || !cached.id.startsWith('demo-'))) {
+      return cached;
+    }
 
     return ProfileModel.defaultForRole(fallbackRole);
   }
