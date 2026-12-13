@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:posmbg_mobile/core/constants/app_constants.dart';
+import 'package:posmbg_mobile/core/network/supabase_service.dart';
 import 'package:posmbg_mobile/core/theme/app_colors.dart';
 import 'package:posmbg_mobile/core/theme/app_text_styles.dart';
 import 'package:posmbg_mobile/features/profile/data/datasources/profile_local_datasource.dart';
-import 'package:posmbg_mobile/features/profile/data/models/profile_model.dart';
+import 'package:posmbg_mobile/features/profile/data/datasources/profile_remote_datasource.dart';
 
 /// Halaman Home / Welcoming Onboarding SPPGIndonesia Mobile
 /// Terdiri dari 3 halaman swipeable:
@@ -46,28 +48,60 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _handleLogin() async {
-    if (_formKey.currentState?.validate() ?? false) {
-      setState(() => _isLoading = true);
-      // Simulasi delay login
-      await Future.delayed(const Duration(milliseconds: 500));
+  Future<void> _handleLogin() async {
+    if (_isLoading) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    setState(() => _isLoading = true);
+
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    try {
+      String effectiveRole = _selectedRole;
       final localSource = ProfileLocalDataSource();
-      final existing = await localSource.getCachedProfile(_selectedRole) ??
-          ProfileModel.defaultForRole(_selectedRole);
-      final updated = ProfileModel.fromEntity(
-        existing.copyWith(email: _emailController.text.trim()),
+
+      if (!SupabaseService.isInitialized) {
+        throw Exception('Koneksi Supabase belum siap. Periksa file .env');
+      }
+
+      await SupabaseService.signIn(
+        email: email,
+        password: password,
       );
-      await localSource.cacheProfile(updated);
+
+      final remoteProfile = await ProfileRemoteDataSource()
+          .fetchCurrentProfile(fallbackRole: _selectedRole);
+
+      if (remoteProfile != null) {
+        effectiveRole = remoteProfile.role;
+        await localSource.cacheProfile(remoteProfile);
+      }
 
       if (!mounted) return;
-      setState(() => _isLoading = false);
-
-      if (_selectedRole == AppConstants.roleKitchen) {
+      if (effectiveRole == AppConstants.roleKitchen) {
         context.go('/kitchen/dashboard');
       } else {
         context.go('/supplier/dashboard');
       }
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal masuk: ${e.message}'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Terjadi kesalahan: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
