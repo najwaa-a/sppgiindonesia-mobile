@@ -1,14 +1,13 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:posmbg_mobile/core/network/supabase_service.dart';
-import 'package:posmbg_mobile/features/profile/data/datasources/profile_remote_datasource.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:posmbg_mobile/core/constants/app_constants.dart';
+import 'package:posmbg_mobile/core/network/supabase_service.dart';
 import 'package:posmbg_mobile/core/theme/app_colors.dart';
 import 'package:posmbg_mobile/core/theme/app_text_styles.dart';
 import 'package:posmbg_mobile/core/widgets/custom_button.dart';
 import 'package:posmbg_mobile/features/profile/data/datasources/profile_local_datasource.dart';
-import 'package:posmbg_mobile/features/profile/data/models/profile_model.dart';
+import 'package:posmbg_mobile/features/profile/data/datasources/profile_remote_datasource.dart';
 
 /// Layar Login dengan deteksi role (Dapur MBG / Supplier)
 class LoginScreen extends StatefulWidget {
@@ -46,29 +45,35 @@ class _LoginScreenState extends State<LoginScreen> {
       String effectiveRole = _selectedRole;
       final localSource = ProfileLocalDataSource();
 
-      if (SupabaseService.isInitialized) {
-        await SupabaseService.signIn(
-          email: email,
-          password: password,
-        );
+      if (!SupabaseService.isInitialized) {
+        throw Exception('Koneksi Supabase belum siap. Periksa file .env');
+      }
 
-        final remoteProfile = await ProfileRemoteDataSource()
-            .fetchCurrentProfile(fallbackRole: _selectedRole);
+final authRes = await SupabaseService.signIn(
+        email: email,
+        password: password,
+      );
 
-        if (remoteProfile != null) {
-          effectiveRole = remoteProfile.role;
-          await localSource.cacheProfile(remoteProfile);
-        }
-      } else {
-        final existing = await localSource.getCachedProfile(_selectedRole) ??
-            ProfileModel.defaultForRole(_selectedRole);
-        final updated = ProfileModel.fromEntity(
-          existing.copyWith(email: email),
-        );
-        await localSource.cacheProfile(updated);
+      if (authRes.user == null) {
+        throw Exception('Sesi user Supabase tidak terbentuk.');
+      }
+
+      final remoteProfile = await ProfileRemoteDataSource()
+          .fetchCurrentProfile(fallbackRole: _selectedRole);
+
+      if (remoteProfile != null) {
+        effectiveRole = remoteProfile.role;
+        await localSource.cacheProfile(remoteProfile);
       }
 
       if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Login Supabase aktif: ${authRes.user!.email}'),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+      
       if (effectiveRole == AppConstants.roleKitchen) {
         context.go('/kitchen/dashboard');
       } else {
@@ -187,7 +192,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 28),
 
                 CustomButton(
-                  label: 'Masuk Sebagai ${_selectedRole == AppConstants.roleKitchen ? "Dapur MBG" : "Supplier"}',
+                  label: _isLoading
+                      ? 'Memproses...'
+                      : 'Masuk Sebagai ${_selectedRole == AppConstants.roleKitchen ? "Dapur MBG" : "Supplier"}',
                   onPressed: _handleLogin,
                 ),
                 const SizedBox(height: 16),
