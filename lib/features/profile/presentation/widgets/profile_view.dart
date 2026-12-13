@@ -10,6 +10,7 @@ import '../../data/repositories/profile_repository_impl.dart';
 import '../../domain/entities/profile_entity.dart';
 import '../../domain/repositories/profile_repository.dart';
 import 'profile_avatar.dart';
+import 'package:posmbg_mobile/core/network/supabase_service.dart';
 
 /// Komponen utama tampilan & form edit profil untuk Dapur MBG maupun Supplier
 class ProfileView extends StatefulWidget {
@@ -75,8 +76,22 @@ class _ProfileViewState extends State<ProfileView> {
         _entityCodeController.text = loaded.entityCode ?? '';
         _addressController.text = loaded.address ?? '';
       });
-    } catch (_) {
-      // Pertahankan data default jika pemuatan profil gagal
+
+      if (loaded.id.startsWith('demo-')) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Mode default aktif | init: ${SupabaseService.isInitialized} | auth: ${SupabaseService.currentUser?.email ?? "kosong"}',
+            ),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memuat profil: $e')),
+      );
     }
   }
 
