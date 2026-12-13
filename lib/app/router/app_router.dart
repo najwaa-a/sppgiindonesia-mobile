@@ -58,7 +58,11 @@ class AppRouter {
       ),
       GoRoute(
         path: '/kitchen/receipt-confirmation',
-        builder: (context, state) => const ReceiptConfirmationScreen(),
+        builder: (context, state) {
+          final txIdParam = state.uri.queryParameters['transactionId'];
+          final txId = txIdParam != null ? int.tryParse(txIdParam) : null;
+          return ReceiptConfirmationScreen(transactionId: txId);
+        },
       ),
 
       // Role 2: Supplier Routes
@@ -72,11 +76,19 @@ class AppRouter {
       ),
       GoRoute(
         path: '/supplier/shipment',
-        builder: (context, state) => const ShipmentScreen(),
+        builder: (context, state) {
+          final txIdParam = state.uri.queryParameters['transactionId'];
+          final txId = txIdParam != null ? int.tryParse(txIdParam) : null;
+          return ShipmentScreen(transactionId: txId);
+        },
       ),
       GoRoute(
         path: '/supplier/proof-of-delivery',
-        builder: (context, state) => const ProofOfDeliveryScreen(),
+        builder: (context, state) {
+          final txIdParam = state.uri.queryParameters['transactionId'];
+          final txId = txIdParam != null ? int.tryParse(txIdParam) : null;
+          return ProofOfDeliveryScreen(transactionId: txId);
+        },
       ),
     ],
   );
