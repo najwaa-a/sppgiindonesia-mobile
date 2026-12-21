@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
-
-/// Konfigurasi ThemeData resmi SPPGIndonesia Mobile
 class AppTheme {
   static ThemeData get lightTheme {
     final baseTextTheme = GoogleFonts.instrumentSansTextTheme().copyWith(
