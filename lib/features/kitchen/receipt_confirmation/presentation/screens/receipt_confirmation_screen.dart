@@ -49,10 +49,7 @@ class _PendingShipmentPo {
 class ReceiptConfirmationScreen extends StatefulWidget {
   final int? transactionId;
 
-  const ReceiptConfirmationScreen({
-    super.key,
-    this.transactionId,
-  });
+  const ReceiptConfirmationScreen({super.key, this.transactionId});
 
   @override
   State<ReceiptConfirmationScreen> createState() =>
@@ -133,8 +130,9 @@ class _ReceiptConfirmationScreenState extends State<ReceiptConfirmationScreen> {
       // Filter hanya PO yang belum berstatus received/delivered
       final activeTxRows = txRows.where((tx) {
         final status = (tx['status'] ?? '').toString().toLowerCase();
-        final shipStatus =
-            (tx['shipping_status'] ?? '').toString().toLowerCase();
+        final shipStatus = (tx['shipping_status'] ?? '')
+            .toString()
+            .toLowerCase();
         return status != 'received' && shipStatus != 'delivered';
       }).toList();
 
@@ -142,7 +140,9 @@ class _ReceiptConfirmationScreenState extends State<ReceiptConfirmationScreen> {
       for (final c in contactRows) {
         final id = _toInt(c['id']);
         if (id != null) {
-          final business = (c['supplier_business_name'] ?? '').toString().trim();
+          final business = (c['supplier_business_name'] ?? '')
+              .toString()
+              .trim();
           final person = (c['name'] ?? '').toString().trim();
           contactMap[id] = business.isNotEmpty
               ? business
@@ -176,7 +176,9 @@ class _ReceiptConfirmationScreenState extends State<ReceiptConfirmationScreen> {
         final lineRows = List.from(
           await client
               .from(SupabaseTables.purchaseLines)
-              .select('id, transaction_id, product_id, quantity, po_quantity_purchased')
+              .select(
+                'id, transaction_id, product_id, quantity, po_quantity_purchased',
+              )
               .inFilter('transaction_id', txIds),
         );
 
@@ -189,16 +191,17 @@ class _ReceiptConfirmationScreenState extends State<ReceiptConfirmationScreen> {
           final prod = prodId != null ? productMap[prodId] : null;
           final prodName = (prod?['name'] ?? 'Bahan #$prodId').toString();
           final unitId = _toInt(prod?['unit_id']);
-          final unitLabel =
-              unitId != null && (unitMap[unitId] ?? '').isNotEmpty
-                  ? unitMap[unitId]!
-                  : 'Kg';
+          final unitLabel = unitId != null && (unitMap[unitId] ?? '').isNotEmpty
+              ? unitMap[unitId]!
+              : 'Kg';
 
           final qty = _toDouble(
             line['quantity'] ?? line['po_quantity_purchased'] ?? 0,
           );
 
-          linesByTx.putIfAbsent(txId, () => []).add(
+          linesByTx
+              .putIfAbsent(txId, () => [])
+              .add(
                 _IncomingLineItem(
                   id: lineId,
                   productName: prodName,
@@ -226,8 +229,10 @@ class _ReceiptConfirmationScreenState extends State<ReceiptConfirmationScreen> {
             ? (contactMap[contactId] ?? 'Supplier Mitra')
             : 'Supplier Mitra';
 
-        final shipStatus =
-            (tx['shipping_status'] ?? '').toString().trim().toUpperCase();
+        final shipStatus = (tx['shipping_status'] ?? '')
+            .toString()
+            .trim()
+            .toUpperCase();
         final status = (tx['status'] ?? '').toString().trim().toUpperCase();
         final badge = shipStatus.isNotEmpty
             ? shipStatus
@@ -303,7 +308,8 @@ class _ReceiptConfirmationScreenState extends State<ReceiptConfirmationScreen> {
       final itemNotes = <String>[];
 
       for (final line in po.lines) {
-        final actual = double.tryParse(
+        final actual =
+            double.tryParse(
               line.receivedController.text.replaceAll(',', '.').trim(),
             ) ??
             0;
@@ -337,10 +343,7 @@ class _ReceiptConfirmationScreenState extends State<ReceiptConfirmationScreen> {
       // 2. Perbarui status PO pada tabel transactions menjadi received / delivered
       await client
           .from(SupabaseTables.transactions)
-          .update({
-            'status': 'received',
-            'shipping_status': 'delivered',
-          })
+          .update({'status': 'received', 'shipping_status': 'delivered'})
           .eq('id', po.id);
 
       if (!mounted) return;
@@ -388,231 +391,297 @@ class _ReceiptConfirmationScreenState extends State<ReceiptConfirmationScreen> {
     final po = _selectedPo;
 
     return Scaffold(
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('Konfirmasi Penerimaan Bahan'),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.darkNavy,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0x33E0E0FF)),
+            ),
+            child: const Icon(Icons.arrow_back, size: 20, color: Colors.white),
+          ),
+          onPressed: () => context.pop(),
+        ),
+        titleSpacing: 4,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Konfirmasi Penerimaan',
+              style: TextStyle(
+                fontFamily: 'RedHatText',
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Pencocokan fisik & serah terima',
+              style: TextStyle(
+                fontFamily: 'InstrumentSans',
+                fontSize: 12,
+                color: Color(0xFFE0E0FF),
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _pendingPos.isEmpty || po == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.inventory_outlined,
-                          size: 48,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Tidak ada pengiriman aktif',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Semua Purchase Order sudah dikonfirmasi atau belum ada PO baru yang dikirim.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        ElevatedButton(
-                          onPressed: () => context.pop(),
-                          child: const Text('Kembali ke Beranda'),
-                        ),
-                      ],
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceSecondary,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.inventory_2_outlined, size: 24, color: AppColors.textSecondary),
                     ),
-                  ),
-                )
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Pemilih PO jika ada lebih dari 1 pengiriman aktif
-                      if (_pendingPos.length > 1) ...[
-                        DropdownButtonFormField<int>(
-                          key: ValueKey(_selectedTxId),
-                          initialValue: _selectedTxId,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Pilih Nomor PO / Pengiriman',
-                          ),
-                          items: _pendingPos
-                              .map(
-                                (item) => DropdownMenuItem<int>(
-                                  value: item.id,
-                                  child: Text(
-                                    '${item.poCode} — ${item.supplierName}',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) =>
-                              setState(() => _selectedTxId = val),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Tidak ada pesanan untuk dikonfirmasi.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'InstrumentSans',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Riwayat pesanan yang sudah tiba akan muncul di sini.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'InstrumentSans',
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 44,
+                      child: ElevatedButton(
+                        onPressed: () => context.pop(),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryNavy,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
-                        const SizedBox(height: 16),
-                      ],
-
-                      // Info PO & Supplier dari Supabase
-                      CustomCard(
-                        color: AppColors.primaryNavy.withValues(alpha: 0.05),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'Nomor PO: ${po.poCode}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.accentAmber,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    po.statusBadge,
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Supplier: ${po.supplierName}',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                        child: const Text(
+                          'Kembali ke Beranda',
+                          style: TextStyle(
+                            fontFamily: 'InstrumentSans',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Pemilih PO jika ada lebih dari 1 pengiriman aktif
+                  if (_pendingPos.length > 1) ...[
+                    DropdownButtonFormField<int>(
+                      key: ValueKey(_selectedTxId),
+                      initialValue: _selectedTxId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Pilih Nomor PO / Pengiriman',
+                      ),
+                      items: _pendingPos
+                          .map(
+                            (item) => DropdownMenuItem<int>(
+                              value: item.id,
+                              child: Text(
+                                '${item.poCode} — ${item.supplierName}',
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            const SizedBox(height: 2),
+                          )
+                          .toList(),
+                      onChanged: (val) => setState(() => _selectedTxId = val),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Info PO & Supplier dari Supabase
+                  CustomCard(
+                    color: AppColors.primaryNavy.withValues(alpha: 0.05),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
                             Text(
-                              po.shippingDetails,
+                              'Nomor PO: ${po.poCode}',
                               style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.accentAmber,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                po.statusBadge,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 20),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Supplier: ${po.supplierName}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          po.shippingDetails,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
-                      // Perbandingan Kuantitas Surat Jalan vs Fisik Diterima
-                      Text(
-                        'Verifikasi Kuantitas Fisik (Timbangan)',
-                        style: AppTextStyles.headingSmall,
+                  // Perbandingan Kuantitas Surat Jalan vs Fisik Diterima
+                  Text(
+                    'Verifikasi Kuantitas Fisik (Timbangan)',
+                    style: AppTextStyles.headingSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Pastikan kuantitas fisik yang ditimbang di dapur sesuai atau ubah angka jika terjadi selisih.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  if (po.lines.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.divider),
                       ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Pastikan kuantitas fisik yang ditimbang di dapur sesuai atau ubah angka jika terjadi selisih.',
+                      child: const Text(
+                        'Tidak ada rincian item pada PO ini.',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           color: AppColors.textSecondary,
                         ),
                       ),
-                      const SizedBox(height: 12),
-
-                      if (po.lines.isEmpty)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.divider),
-                          ),
-                          child: const Text(
-                            'Tidak ada rincian item pada PO ini.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        )
-                      else
-                        ...List.generate(po.lines.length, (index) {
-                          final line = po.lines[index];
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _buildQtyComparisonItem(
-                              title: line.productName,
-                              sentQty:
-                                  '${_formatQty(line.orderedQty)} ${line.unit} (Pesanan PO)',
-                              controller: line.receivedController,
-                              unit: line.unit,
-                            ),
-                          );
-                        }),
-                      const SizedBox(height: 16),
-
-                      // Jumlah Penerima Manfaat & Petugas
-                      Text(
-                        'Data Operasional Sekolah / MBG',
-                        style: AppTextStyles.headingSmall,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _beneficiaryController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Jumlah Penerima Manfaat (Siswa) Hadir',
-                          prefixIcon: Icon(Icons.groups_outlined),
-                          helperText:
-                              'Digunakan untuk kalkulasi rasio kecukupan gizi harian',
+                    )
+                  else
+                    ...List.generate(po.lines.length, (index) {
+                      final line = po.lines[index];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _buildQtyComparisonItem(
+                          title: line.productName,
+                          sentQty:
+                              '${_formatQty(line.orderedQty)} ${line.unit} (Pesanan PO)',
+                          controller: line.receivedController,
+                          unit: line.unit,
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _receiverController,
-                        decoration: const InputDecoration(
-                          labelText: 'Nama Petugas Penerima Dapur',
-                          prefixIcon: Icon(Icons.person_outline),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _notesController,
-                        textInputAction: TextInputAction.done,
-                        decoration: const InputDecoration(
-                          labelText: 'Catatan Kondisi Barang (Opsional)',
-                          hintText: 'Contoh: Kondisi segar, timbangan sesuai',
-                          prefixIcon: Icon(Icons.note_alt_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: 32),
+                      );
+                    }),
+                  const SizedBox(height: 16),
 
-                      CustomButton(
-                        label: _isSubmitting
-                            ? 'Menyimpan Konfirmasi...'
-                            : 'Konfirmasi Serah Terima Selesai',
-                        icon: Icons.check_circle_outline,
-                        backgroundColor: AppColors.successGreen,
-                        onPressed: _submitConfirmation,
-                      ),
-                    ],
+                  // Jumlah Penerima Manfaat & Petugas
+                  Text(
+                    'Data Operasional Sekolah / MBG',
+                    style: AppTextStyles.headingSmall,
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _beneficiaryController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Jumlah Penerima Manfaat (Siswa) Hadir',
+                      prefixIcon: Icon(Icons.groups_outlined),
+                      helperText:
+                          'Digunakan untuk kalkulasi rasio kecukupan gizi harian',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _receiverController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Petugas Penerima Dapur',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _notesController,
+                    textInputAction: TextInputAction.done,
+                    decoration: const InputDecoration(
+                      labelText: 'Catatan Kondisi Barang (Opsional)',
+                      hintText: 'Contoh: Kondisi segar, timbangan sesuai',
+                      prefixIcon: Icon(Icons.note_alt_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+
+                  CustomButton(
+                    label: _isSubmitting
+                        ? 'Menyimpan Konfirmasi...'
+                        : 'Konfirmasi Serah Terima Selesai',
+                    icon: Icons.check_circle_outline,
+                    backgroundColor: AppColors.successGreen,
+                    onPressed: _submitConfirmation,
+                  ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -658,8 +727,9 @@ class _ReceiptConfirmationScreenState extends State<ReceiptConfirmationScreen> {
             width: 110,
             child: TextFormField(
               controller: controller,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               textAlign: TextAlign.center,
               decoration: InputDecoration(
                 suffixText: unit,
