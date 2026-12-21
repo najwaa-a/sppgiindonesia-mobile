@@ -10,6 +10,7 @@ import 'package:posmbg_mobile/features/profile/data/models/profile_model.dart';
 import 'package:posmbg_mobile/features/profile/data/repositories/profile_repository_impl.dart';
 import 'package:posmbg_mobile/features/profile/domain/entities/profile_entity.dart';
 import 'package:posmbg_mobile/features/supplier/presentation/widgets/supplier_profile_tab.dart';
+import 'package:posmbg_mobile/features/supplier/shipment/presentation/screens/shipment_detail_screen.dart';
 
 class _SupplierOrderItem {
   final int id;
@@ -17,10 +18,15 @@ class _SupplierOrderItem {
   final String kitchenName;
   final String supplierName;
   final String items;
+  final List<ShipmentItemDetail> itemDetails;
   final String statusRaw;
   final String statusLabel;
   final String scheduleInfo;
   final String timeInfo;
+  final String? confirmationDateText;
+  final String? receivedQtyText;
+  final int? attendeeCount;
+  final ParsedPodInfo podInfo;
 
   const _SupplierOrderItem({
     required this.id,
@@ -28,10 +34,15 @@ class _SupplierOrderItem {
     required this.kitchenName,
     required this.supplierName,
     required this.items,
+    this.itemDetails = const [],
     required this.statusRaw,
     required this.statusLabel,
     required this.scheduleInfo,
     required this.timeInfo,
+    this.confirmationDateText,
+    this.receivedQtyText,
+    this.attendeeCount,
+    this.podInfo = const ParsedPodInfo(),
   });
 }
 
@@ -103,7 +114,11 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
         client.from(SupabaseTables.units).select('id, short_name, actual_name'),
         client
             .from(SupabaseTables.shipmentConfirmations)
-            .select('transaction_id'),
+            .select(
+              'id, transaction_id, jumlah_diterima, jumlah_penerima_hadir, '
+              'tanggal_konfirmasi, keterangan',
+            )
+            .order('id', ascending: false),
       ]);
 
       final txRows = List.from(results[0] as List);
@@ -139,10 +154,16 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
         }
       } catch (_) {}
 
-      final confirmedTxIds = confirmationRows
-          .map((c) => _toInt(c['transaction_id']))
-          .whereType<int>()
-          .toSet();
+      final confirmedTxIds = <int>{};
+      final Map<int, List<dynamic>> confirmationsByTx = {};
+      for (final c in confirmationRows) {
+        final txId = _toInt(c['transaction_id']);
+        if (txId == null) continue;
+        confirmedTxIds.add(txId);
+        confirmationsByTx
+            .putIfAbsent(txId, () => [])
+            .add(Map<String, dynamic>.from(c as Map));
+      }
 
       final contactMap = <int, String>{};
       int? matchedContactId;
@@ -177,10 +198,12 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
         }
       }
 
-      final productMap = <int, Map<String, dynamic>>{};
+      final Map<int, Map<String, dynamic>> productMap = {};
       for (final p in productRows) {
         final id = _toInt(p['id']);
-        if (id != null) productMap[id] = p;
+        if (id != null && p is Map) {
+          productMap[id] = Map<String, dynamic>.from(p);
+        }
       }
 
       final relevantTxRows = matchedContactId != null
@@ -195,6 +218,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
           .toList();
 
       final linesByTx = <int, List<String>>{};
+      final itemDetailsByTx = <int, List<ShipmentItemDetail>>{};
       if (txIds.isNotEmpty) {
         final lineRows = List.from(
           await client
@@ -217,10 +241,14 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
 
           final rawQty = line['quantity'] ?? line['po_quantity_purchased'] ?? 0;
           final qtyFormatted = _formatNumber(rawQty);
+          final qtyText = '$qtyFormatted $unitLabel'.trim();
 
           linesByTx
               .putIfAbsent(txId, () => [])
-              .add('$prodName $qtyFormatted $unitLabel'.trim());
+              .add('$prodName $qtyText'.trim());
+          itemDetailsByTx
+              .putIfAbsent(txId, () => [])
+              .add(ShipmentItemDetail(name: prodName, quantityText: qtyText));
         }
       }
 
@@ -260,6 +288,34 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
 
         if (isCompleted) {
           if (confirmedTxIds.contains(id) || itemList.isNotEmpty) {
+            final confList = confirmationsByTx[id] ?? <dynamic>[];
+            final latestConf =
+                confList.isNotEmpty && confList.first is Map
+                    ? confList.first as Map
+                    : null;
+            final confNotes = <String>[
+              for (final c in confList)
+                if (c is Map) (c['keterangan'] ?? '').toString(),
+            ];
+
+            final parsedPod = ParsedPodInfo.parse(
+              shippingDetails: shipDetails,
+              confirmationNotes: confNotes,
+            );
+
+            final rawConfDate = (latestConf?['tanggal_konfirmasi'] ?? '')
+                .toString()
+                .trim();
+            final rawReceivedQty = latestConf?['jumlah_diterima'];
+            final receivedQtyVal = num.tryParse(
+              rawReceivedQty?.toString() ?? '',
+            );
+            final receivedQtyText =
+                (receivedQtyVal != null && receivedQtyVal > 0)
+                    ? _formatNumber(receivedQtyVal)
+                    : null;
+            final attendeeCount = _toInt(latestConf?['jumlah_penerima_hadir']);
+
             history.add(
               _SupplierOrderItem(
                 id: id,
@@ -267,10 +323,17 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
                 kitchenName: defaultKitchenLabel,
                 supplierName: supplierName,
                 items: itemsText,
+                itemDetails: itemDetailsByTx[id] ?? const [],
                 statusRaw: 'delivered',
                 statusLabel: 'Selesai',
                 scheduleInfo: shipDetails,
                 timeInfo: formattedDate,
+                confirmationDateText: rawConfDate.isNotEmpty
+                    ? _formatDateOnly(rawConfDate)
+                    : null,
+                receivedQtyText: receivedQtyText,
+                attendeeCount: attendeeCount,
+                podInfo: parsedPod,
               ),
             );
           }
@@ -343,6 +406,28 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
     final hour = dt.hour.toString().padLeft(2, '0');
     final minute = dt.minute.toString().padLeft(2, '0');
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}, $hour:$minute WIB';
+  }
+
+  String _formatDateOnly(String dateString) {
+    final dt = dateString.contains('T')
+        ? DateTime.tryParse(dateString)?.toLocal()
+        : DateTime.tryParse(dateString);
+    if (dt == null) return dateString;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
 
   Future<void> _handleAppBarLogout() async {
@@ -589,7 +674,6 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-
                   Text(
                     'Manajemen Order Supplier',
                     style: AppTextStyles.headingSmall,
@@ -637,7 +721,6 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
                     },
                   ),
                   const SizedBox(height: 24),
-
                   Text(
                     'Jadwal Pengantaran Aktif',
                     style: AppTextStyles.headingSmall,
@@ -821,68 +904,135 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
         separatorBuilder: (context, index) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           final item = _completedHistory[index];
-          return CustomCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.kitchenName,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+          final hasPhoto = item.podInfo.hasPhotoUrl;
+
+          return InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ShipmentDetailScreen(
+                    poNumber: item.orderNumber,
+                    statusLabel: item.statusLabel,
+                    kitchenName: item.kitchenName,
+                    supplierName: item.supplierName,
+                    orderDateText: item.timeInfo,
+                    confirmationDateText: item.confirmationDateText,
+                    receivedQtyText: item.receivedQtyText,
+                    attendeeCount: item.attendeeCount,
+                    podInfo: item.podInfo,
+                    items: item.itemDetails,
+                  ),
+                ),
+              );
+            },
+            child: CustomCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item.kitchenName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.successGreen.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        item.statusLabel,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.successGreen,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.successGreen.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          item.statusLabel,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.successGreen,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Barang: ${item.items}',
-                  style: const TextStyle(fontSize: 13),
-                ),
-                const Divider(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Order: ${item.orderNumber}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Barang: ${item.items}',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        hasPhoto
+                            ? Icons.photo_outlined
+                            : Icons.image_not_supported_outlined,
+                        size: 15,
+                        color: hasPhoto
+                            ? AppColors.primaryNavy
+                            : AppColors.textSecondary,
                       ),
-                    ),
-                    Text(
-                      item.timeInfo,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
+                      const SizedBox(width: 5),
+                      Text(
+                        hasPhoto
+                            ? 'Foto bukti serah terima tersedia'
+                            : 'Tanpa foto bukti serah terima',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: hasPhoto
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                          color: hasPhoto
+                              ? AppColors.primaryNavy
+                              : AppColors.textSecondary,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                  const Divider(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${item.orderNumber} • ${item.timeInfo}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Lihat Detail',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryNavy,
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: AppColors.primaryNavy,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           );
         },
