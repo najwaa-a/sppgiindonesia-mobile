@@ -1,11 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-
-/// Logo SPPGIndonesia / KAT dari asset assets/images/logo.jpeg.
-///
-/// Menggunakan [BoxFit.contain] agar seluruh logo selalu tampil utuh
-/// dan berada di tengah kotak tanpa terpotong.
 class AppLogo extends StatelessWidget {
   /// Ukuran kotak logo (persegi).
   final double size;
@@ -17,8 +12,6 @@ class AppLogo extends StatelessWidget {
 
   final Border? border;
 
-  /// Proporsi ruang isi di dalam kotak (0.1 - 1.0).
-  /// Nilai 1.0 = tanpa padding tambahan; lebih kecil = memberi ruang tepi.
   final double fill;
 
   const AppLogo({
