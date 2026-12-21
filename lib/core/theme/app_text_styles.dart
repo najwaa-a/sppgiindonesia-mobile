@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-/// Gaya tipografi resmi aplikasi menggunakan Raleway
 class AppTextStyles {
   static TextStyle headingLarge = GoogleFonts.redHatText(
     fontSize: 28,
