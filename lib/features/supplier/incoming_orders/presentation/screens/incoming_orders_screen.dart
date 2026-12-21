@@ -277,8 +277,49 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('Pesanan Masuk dari Dapur'),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.darkNavy,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0x33E0E0FF)),
+            ),
+            child: const Icon(Icons.arrow_back, size: 20, color: Colors.white),
+          ),
+          onPressed: () => context.pop(),
+        ),
+        titleSpacing: 4,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Pesanan Masuk dari Dapur',
+              style: TextStyle(
+                fontFamily: 'RedHatText',
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Daftar Purchase Order Dapur MBG',
+              style: TextStyle(
+                fontFamily: 'InstrumentSans',
+                fontSize: 12,
+                color: Color(0xFFE0E0FF),
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -287,17 +328,68 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
                   onRefresh: _loadIncomingOrders,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    children: const [
-                      SizedBox(height: 160),
+                    children: [
+                      SizedBox(height: MediaQuery.of(context).size.height * 0.18),
                       Center(
                         child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Text(
-                            'Belum ada Purchase Order aktif dari Dapur.',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: AppColors.textSecondary,
-                            ),
+                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceSecondary,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(Icons.inbox_outlined, size: 24, color: AppColors.textSecondary),
+                              ),
+                              const SizedBox(height: 16),
+                              const Text(
+                                'Belum ada Purchase Order aktif dari Dapur.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontFamily: 'InstrumentSans',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Pesanan baru dari Dapur MBG akan muncul di halaman ini untuk segera diproses.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontFamily: 'InstrumentSans',
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                  height: 1.5,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              SizedBox(
+                                height: 44,
+                                child: ElevatedButton(
+                                  onPressed: () => context.pop(),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primaryNavy,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  ),
+                                  child: const Text(
+                                    'Kembali ke Beranda',
+                                    style: TextStyle(
+                                      fontFamily: 'InstrumentSans',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
