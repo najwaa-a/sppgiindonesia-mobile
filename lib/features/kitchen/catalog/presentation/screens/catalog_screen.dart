@@ -3,9 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:posmbg_mobile/core/constants/supabase_tables.dart';
 import 'package:posmbg_mobile/core/network/supabase_service.dart';
 import 'package:posmbg_mobile/core/theme/app_colors.dart';
-import 'package:posmbg_mobile/core/theme/app_text_styles.dart';
 import 'package:posmbg_mobile/core/utils/formatters.dart';
-import 'package:posmbg_mobile/core/widgets/custom_card.dart';
 import 'package:posmbg_mobile/features/kitchen/catalog/domain/entities/catalog_item.dart';
 import 'package:posmbg_mobile/features/kitchen/purchase_order/presentation/screens/purchase_order_screen.dart';
 
@@ -55,9 +53,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       // Opsional: ambil harga dari variations & stok dari variation_location_details
       final variationByProduct = <int, Map<String, dynamic>>{};
       try {
-        final varRows = List.from(
-          await client.from('variations').select('*'),
-        );
+        final varRows = List.from(await client.from('variations').select('*'));
         for (final v in varRows) {
           final prodId = _toInt(v['product_id']);
           if (prodId != null && !variationByProduct.containsKey(prodId)) {
@@ -121,7 +117,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
         final variation = variationByProduct[id];
         _variationIds[id] = _toInt(variation?['id']);
 
-        final rawPrice = variation?['default_purchase_price'] ??
+        final rawPrice =
+            variation?['default_purchase_price'] ??
             variation?['dpp_inc_tax'] ??
             variation?['default_sell_price'] ??
             p['purchase_price'] ??
@@ -179,17 +176,54 @@ class _CatalogScreenState extends State<CatalogScreen> {
         : _items.where((i) => i.category == _selectedCategory).toList();
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Katalog Bahan Baku Segar'),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Katalog Bahan Baku Segar',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            Text(
+              '${_items.length} item tersedia untuk PO',
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFFD7DCF7),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
         actions: [
           if (PoDraftCart.items.isNotEmpty)
-            TextButton.icon(
-              onPressed: () async {
-                await context.push('/kitchen/purchase-order');
-                if (mounted) setState(() {});
-              },
-              icon: const Icon(Icons.shopping_cart_checkout, size: 18),
-              label: Text('PO (${PoDraftCart.items.length})'),
+            Container(
+              margin: const EdgeInsets.only(right: 8),
+              child: TextButton.icon(
+                onPressed: () async {
+                  await context.push('/kitchen/purchase-order');
+                  if (mounted) setState(() {});
+                },
+                icon: const Icon(
+                  Icons.shopping_cart_checkout,
+                  size: 18,
+                  color: Colors.white,
+                ),
+                label: Text(
+                  'PO (${PoDraftCart.items.length})',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             ),
         ],
       ),
@@ -197,41 +231,48 @@ class _CatalogScreenState extends State<CatalogScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                // Filter Kategori dari Supabase
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: _categories.map((cat) {
-                      final isSelected = _selectedCategory == cat;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: FilterChip(
-                          selected: isSelected,
-                          label: Text(cat),
-                          selectedColor:
-                              AppColors.primaryNavy.withValues(alpha: 0.15),
-                          checkmarkColor: AppColors.primaryNavy,
-                          labelStyle: TextStyle(
-                            color: isSelected
-                                ? AppColors.primaryNavy
-                                : AppColors.textSecondary,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
+                Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _categories.map((cat) {
+                        final isSelected = _selectedCategory == cat;
+                        return InkWell(
+                          onTap: () => setState(() => _selectedCategory = cat),
+                          child: Container(
+                            margin: const EdgeInsets.only(right: 18),
+                            padding: const EdgeInsets.only(bottom: 12, top: 8),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: isSelected
+                                      ? AppColors.primaryNavy
+                                      : Colors.transparent,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              cat,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? AppColors.primaryNavy
+                                    : AppColors.textSecondary,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                fontSize: 13,
+                              ),
+                            ),
                           ),
-                          onSelected: (_) =>
-                              setState(() => _selectedCategory = cat),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }).toList(),
+                    ),
                   ),
                 ),
-
-                // Daftar Item dari Supabase
+                const Divider(height: 1),
                 Expanded(
                   child: filteredItems.isEmpty
                       ? const Center(
@@ -240,103 +281,119 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             style: TextStyle(color: AppColors.textSecondary),
                           ),
                         )
-                      : ListView.builder(
+                      : ListView.separated(
                           padding: const EdgeInsets.all(16),
                           itemCount: filteredItems.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
                           itemBuilder: (context, index) {
                             final item = filteredItems[index];
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: CustomCard(
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Container(
-                                      width: 50,
-                                      height: 50,
-                                      decoration: BoxDecoration(
-                                        color: AppColors.surfaceSecondary,
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: const Icon(
-                                        Icons.lunch_dining_outlined,
-                                        color: AppColors.primaryNavy,
-                                      ),
+                            return Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: AppColors.divider),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surfaceSecondary,
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            item.name,
-                                            style: AppTextStyles.headingSmall
-                                                .copyWith(fontSize: 15),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '${item.category} • Stok: ${item.stock.toInt()} ${item.unit}',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              color: AppColors.textSecondary,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            item.price > 0
-                                                ? '${AppFormatters.formatRupiah(item.price)} / ${item.unit}'
-                                                : 'Satuan: ${item.unit}',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              color: AppColors.primaryNavy,
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                    child: const Icon(
+                                      Icons.inventory_2_outlined,
+                                      color: AppColors.primaryNavy,
+                                      size: 22,
                                     ),
-                                    ElevatedButton(
-                                      onPressed: () {
-                                        setState(() {
-                                          PoDraftCart.addOrIncrement(
-                                            productId: item.id,
-                                            variationId: _variationIds[item.id],
-                                            name: item.name,
-                                            unit: item.unit,
-                                            quantity: 1,
-                                            unitPrice: item.price,
-                                          );
-                                        });
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              '${item.name} ditambahkan ke draf PO',
-                                            ),
-                                            action: SnackBarAction(
-                                              label: 'Buka PO',
-                                              onPressed: () => context.push(
-                                                '/kitchen/purchase-order',
-                                              ),
-                                            ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.name,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textPrimary,
                                           ),
-                                        );
-                                      },
-                                      style: ElevatedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 8,
                                         ),
-                                        minimumSize: Size.zero,
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${item.category} • Stok: ${item.stock.toInt()} ${item.unit}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          item.price > 0
+                                              ? '${AppFormatters.formatRupiah(item.price)} / ${item.unit}'
+                                              : 'Satuan: ${item.unit}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.primaryNavy,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  ElevatedButton(
+                                    onPressed: () {
+                                      setState(() {
+                                        PoDraftCart.addOrIncrement(
+                                          productId: item.id,
+                                          variationId: _variationIds[item.id],
+                                          name: item.name,
+                                          unit: item.unit,
+                                          quantity: 1,
+                                          unitPrice: item.price,
+                                        );
+                                      });
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            '${item.name} ditambahkan ke draf PO',
+                                          ),
+                                          action: SnackBarAction(
+                                            label: 'Buka PO',
+                                            onPressed: () => context.push(
+                                              '/kitchen/purchase-order',
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
                                       ),
-                                      child: const Text(
-                                        '+ PO',
-                                        style: TextStyle(fontSize: 12),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: const Text(
+                                      '+ PO',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             );
                           },
