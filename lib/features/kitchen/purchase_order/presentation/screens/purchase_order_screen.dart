@@ -130,9 +130,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
             .from(SupabaseTables.products)
             .select('*')
             .order('id', ascending: true),
-        client
-            .from(SupabaseTables.units)
-            .select('id, short_name, actual_name'),
+        client.from(SupabaseTables.units).select('id, short_name, actual_name'),
       ]);
 
       final contactRows = List.from(results[0] as List);
@@ -142,9 +140,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
       // Opsional: ambil variasi harga beli dari tabel variations jika tersedia
       final variationByProduct = <int, Map<String, dynamic>>{};
       try {
-        final varRows = List.from(
-          await client.from('variations').select('*'),
-        );
+        final varRows = List.from(await client.from('variations').select('*'));
         for (final v in varRows) {
           final prodId = _toInt(v['product_id']);
           if (prodId != null && !variationByProduct.containsKey(prodId)) {
@@ -183,7 +179,8 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
 
         final variation = variationByProduct[id];
         final variationId = _toInt(variation?['id']);
-        final rawPrice = variation?['default_purchase_price'] ??
+        final rawPrice =
+            variation?['default_purchase_price'] ??
             variation?['dpp_inc_tax'] ??
             variation?['default_sell_price'] ??
             p['purchase_price'] ??
@@ -284,8 +281,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                         .toList(),
                     onChanged: (val) {
                       if (val == null) return;
-                      final found =
-                          _products.firstWhere((p) => p.id == val);
+                      final found = _products.firstWhere((p) => p.id == val);
                       setModalState(() {
                         selectedProduct = found;
                         priceController.text = found.defaultPrice > 0
@@ -323,11 +319,13 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                   const SizedBox(height: 20),
                   ElevatedButton.icon(
                     onPressed: () {
-                      final qty = double.tryParse(
+                      final qty =
+                          double.tryParse(
                             qtyController.text.replaceAll(',', '.'),
                           ) ??
                           0;
-                      final price = double.tryParse(
+                      final price =
+                          double.tryParse(
                             priceController.text.replaceAll('.', '').trim(),
                           ) ??
                           0;
@@ -378,7 +376,9 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
     if (PoDraftCart.items.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Daftar item PO masih kosong. Tambahkan minimal 1 bahan.'),
+          content: Text(
+            'Daftar item PO masih kosong. Tambahkan minimal 1 bahan.',
+          ),
         ),
       );
       return;
@@ -389,8 +389,10 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
     try {
       final client = SupabaseService.client;
       final now = DateTime.now();
-      final suffix =
-          (now.millisecondsSinceEpoch % 10000).toString().padLeft(4, '0');
+      final suffix = (now.millisecondsSinceEpoch % 10000).toString().padLeft(
+        4,
+        '0',
+      );
       final poNumber = 'PO-MBG-${now.year}-$suffix';
 
       // Cek struktur kolom eksisting pada transactions agar kompatibel dengan constraint DB
@@ -416,8 +418,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
           'created_by': sampleTx['created_by'],
         'type': 'purchase',
         'status': 'ordered',
-        'payment_status':
-            _paymentMethod == 'Pembayaran Penuh' ? 'paid' : 'due',
+        'payment_status': _paymentMethod == 'Pembayaran Penuh' ? 'paid' : 'due',
         'contact_id': _selectedSupplierId,
         'ref_no': poNumber,
         'transaction_date': now.toIso8601String(),
@@ -456,7 +457,9 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Purchase Order $poNumber berhasil dikirim ke Supplier!'),
+          content: Text(
+            'Purchase Order $poNumber berhasil dikirim ke Supplier!',
+          ),
           backgroundColor: AppColors.successGreen,
         ),
       );
@@ -494,8 +497,14 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Buat Purchase Order Baru'),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        title: const Text(
+          'Buat Purchase Order Baru',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        ),
       ),
       body: _isLoadingMaster
           ? const Center(child: CircularProgressIndicator())
@@ -718,7 +727,9 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                                 children: [
                                   const Text(
                                     'Total Estimasi Biaya PO:',
-                                    style: TextStyle(fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                   Text(
                                     AppFormatters.formatRupiah(_totalEstimate),
