@@ -10,22 +10,33 @@ import 'package:posmbg_mobile/features/kitchen/presentation/widgets/kitchen_prof
 import 'package:posmbg_mobile/features/profile/data/models/profile_model.dart';
 import 'package:posmbg_mobile/features/profile/data/repositories/profile_repository_impl.dart';
 import 'package:posmbg_mobile/features/profile/domain/entities/profile_entity.dart';
+import 'package:posmbg_mobile/features/supplier/shipment/presentation/screens/shipment_detail_screen.dart';
 
 class _KitchenOrderItem {
   final int id;
   final String purchaseOrder;
   final String supplierName;
   final String items;
+  final List<ShipmentItemDetail> itemDetails;
   final String statusLabel;
   final String timeInfo;
+  final String? confirmationDateText;
+  final String? receivedQtyText;
+  final int? attendeeCount;
+  final ParsedPodInfo podInfo;
 
   const _KitchenOrderItem({
     required this.id,
     required this.purchaseOrder,
     required this.supplierName,
     required this.items,
+    this.itemDetails = const [],
     required this.statusLabel,
     required this.timeInfo,
+    this.confirmationDateText,
+    this.receivedQtyText,
+    this.attendeeCount,
+    this.podInfo = const ParsedPodInfo(),
   });
 }
 
@@ -112,7 +123,11 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
             .limit(1),
         client
             .from(SupabaseTables.shipmentConfirmations)
-            .select('transaction_id'),
+            .select(
+              'id, transaction_id, jumlah_diterima, jumlah_penerima_hadir, '
+              'tanggal_konfirmasi, keterangan',
+            )
+            .order('id', ascending: false),
       ]);
 
       final txRows = List.from(results[0] as List);
@@ -122,10 +137,17 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
       final recipeRows = List.from(results[4] as List);
       final confirmationRows = List.from(results[5] as List);
 
-      final confirmedTxIds = confirmationRows
-          .map((c) => _toInt(c['transaction_id']))
-          .whereType<int>()
-          .toSet();
+      final confirmedTxIds = <int>{};
+      final Map<int, List<dynamic>> confirmationsByTx = {};
+      for (final c in confirmationRows) {
+        if (c is! Map) continue;
+        final txId = _toInt(c['transaction_id']);
+        if (txId == null) continue;
+        confirmedTxIds.add(txId);
+        confirmationsByTx
+            .putIfAbsent(txId, () => [])
+            .add(Map<String, dynamic>.from(c));
+      }
 
       // Map ID -> Data untuk lookup cepat
       final contactMap = <int, String>{};
@@ -152,10 +174,12 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
         }
       }
 
-      final productMap = <int, Map<String, dynamic>>{};
+      final Map<int, Map<String, dynamic>> productMap = {};
       for (final p in productRows) {
         final id = _toInt(p['id']);
-        if (id != null) productMap[id] = p;
+        if (id != null && p is Map) {
+          productMap[id] = Map<String, dynamic>.from(p);
+        }
       }
 
       // 2. Ambil rincian item (purchase_lines) jika ada transaksi PO
@@ -164,7 +188,8 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
           .whereType<int>()
           .toList();
 
-      final linesByTx = <int, List<String>>{};
+      final Map<int, List<String>> linesByTx = {};
+      final Map<int, List<ShipmentItemDetail>> itemDetailsByTx = {};
       if (txIds.isNotEmpty) {
         final lineRows = List.from(
           await client
@@ -187,9 +212,13 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
 
           final rawQty = line['quantity'] ?? line['po_quantity_purchased'] ?? 0;
           final qtyFormatted = _formatNumber(rawQty);
+          final qtyText = '$qtyFormatted $unitLabel'.trim();
 
-          final itemSummary = '$prodName $qtyFormatted $unitLabel'.trim();
+          final itemSummary = '$prodName $qtyText'.trim();
           linesByTx.putIfAbsent(txId, () => []).add(itemSummary);
+          itemDetailsByTx
+              .putIfAbsent(txId, () => [])
+              .add(ShipmentItemDetail(name: prodName, quantityText: qtyText));
         }
       }
 
@@ -226,17 +255,53 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
         final rawDate = (tx['transaction_date'] ?? tx['created_at'] ?? '')
             .toString();
         final formattedDate = _formatDateTime(rawDate);
+        final shipDetails = (tx['shipping_details'] ?? '').toString().trim();
 
         if (isAlreadyCompleted) {
           if (confirmedTxIds.contains(id)) {
+            final confList = confirmationsByTx[id] ?? <dynamic>[];
+            final latestConf =
+                confList.isNotEmpty && confList.first is Map
+                    ? confList.first as Map
+                    : null;
+            final confNotes = <String>[
+              for (final c in confList)
+                if (c is Map) (c['keterangan'] ?? '').toString(),
+            ];
+
+            final parsedPod = ParsedPodInfo.parse(
+              shippingDetails: shipDetails,
+              confirmationNotes: confNotes,
+            );
+
+            final rawConfDate = (latestConf?['tanggal_konfirmasi'] ?? '')
+                .toString()
+                .trim();
+            final rawReceivedQty = latestConf?['jumlah_diterima'];
+            final receivedQtyVal = num.tryParse(
+              rawReceivedQty?.toString() ?? '',
+            );
+            final receivedQtyText =
+                (receivedQtyVal != null && receivedQtyVal > 0)
+                    ? _formatNumber(receivedQtyVal)
+                    : null;
+            final attendeeCount = _toInt(latestConf?['jumlah_penerima_hadir']);
+
             history.add(
               _KitchenOrderItem(
                 id: id,
                 purchaseOrder: poCode,
                 supplierName: supplierName,
                 items: itemsText,
+                itemDetails: itemDetailsByTx[id] ?? const [],
                 statusLabel: 'Diterima',
                 timeInfo: formattedDate,
+                confirmationDateText: rawConfDate.isNotEmpty
+                    ? _formatDateOnly(rawConfDate)
+                    : null,
+                receivedQtyText: receivedQtyText,
+                attendeeCount: attendeeCount,
+                podInfo: parsedPod,
               ),
             );
           }
@@ -244,7 +309,6 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
           final badgeText = shippingStatus.isNotEmpty
               ? shippingStatus.toUpperCase()
               : (status.isNotEmpty ? status.toUpperCase() : 'DIPROSES');
-          final shippingNote = (tx['shipping_details'] ?? '').toString().trim();
 
           active.add(
             _KitchenOrderItem(
@@ -253,8 +317,8 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
               supplierName: supplierName,
               items: itemsText,
               statusLabel: badgeText,
-              timeInfo: shippingNote.isNotEmpty
-                  ? shippingNote
+              timeInfo: shipDetails.isNotEmpty
+                  ? shipDetails
                   : 'Tanggal order: $formattedDate',
             ),
           );
@@ -295,6 +359,19 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
     }
   }
 
+  String _buildKitchenLabel() {
+    final name = _profile.fullName.trim();
+    final code = (_profile.entityCode ?? '').trim();
+    if (name.isNotEmpty && code.isNotEmpty) {
+      return 'Dapur MBG ($name • $code)';
+    } else if (name.isNotEmpty) {
+      return 'Dapur MBG ($name)';
+    } else if (code.isNotEmpty) {
+      return 'Dapur MBG ($code)';
+    }
+    return 'Dapur MBG Sentra';
+  }
+
   int? _toInt(dynamic value) {
     if (value == null) return null;
     if (value is int) return value;
@@ -329,6 +406,28 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
     final hour = dt.hour.toString().padLeft(2, '0');
     final minute = dt.minute.toString().padLeft(2, '0');
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}, $hour:$minute WIB';
+  }
+
+  String _formatDateOnly(String dateString) {
+    final dt = dateString.contains('T')
+        ? DateTime.tryParse(dateString)?.toLocal()
+        : DateTime.tryParse(dateString);
+    if (dt == null) return dateString;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
 
   @override
@@ -594,7 +693,6 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
                 children: [
                   Text('Aksi Cepat Dapur', style: AppTextStyles.headingSmall),
                   const SizedBox(height: 12),
-                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
@@ -816,68 +914,135 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
         separatorBuilder: (context, index) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           final item = _receivedHistory[index];
-          return CustomCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.supplierName,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+          final hasPhoto = item.podInfo.hasPhotoUrl;
+
+          return InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ShipmentDetailScreen(
+                    poNumber: item.purchaseOrder,
+                    statusLabel: item.statusLabel,
+                    kitchenName: _buildKitchenLabel(),
+                    supplierName: item.supplierName,
+                    orderDateText: item.timeInfo,
+                    confirmationDateText: item.confirmationDateText,
+                    receivedQtyText: item.receivedQtyText,
+                    attendeeCount: item.attendeeCount,
+                    podInfo: item.podInfo,
+                    items: item.itemDetails,
+                  ),
+                ),
+              );
+            },
+            child: CustomCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item.supplierName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.successGreen.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        item.statusLabel,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.successGreen,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.successGreen.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          item.statusLabel,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.successGreen,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Bahan: ${item.items}',
-                  style: const TextStyle(fontSize: 13),
-                ),
-                const Divider(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'PO: ${item.purchaseOrder}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Bahan: ${item.items}',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        hasPhoto
+                            ? Icons.photo_outlined
+                            : Icons.image_not_supported_outlined,
+                        size: 15,
+                        color: hasPhoto
+                            ? AppColors.primaryNavy
+                            : AppColors.textSecondary,
                       ),
-                    ),
-                    Text(
-                      item.timeInfo,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
+                      const SizedBox(width: 5),
+                      Text(
+                        hasPhoto
+                            ? 'Foto bukti serah terima tersedia'
+                            : 'Tanpa foto bukti serah terima',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: hasPhoto
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                          color: hasPhoto
+                              ? AppColors.primaryNavy
+                              : AppColors.textSecondary,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                  const Divider(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${item.purchaseOrder} • ${item.timeInfo}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Lihat Detail',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryNavy,
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: AppColors.primaryNavy,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           );
         },
