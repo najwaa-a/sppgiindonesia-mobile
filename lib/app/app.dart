@@ -3,7 +3,6 @@ import '../core/constants/app_constants.dart';
 import '../core/theme/app_theme.dart';
 import 'router/app_router.dart';
 
-/// Root Widget aplikasi SPPGIndonesia Mobile
 class SppgApp extends StatelessWidget {
   const SppgApp({super.key});
 
