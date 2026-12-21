@@ -49,7 +49,9 @@ class KitchenDashboardScreen extends StatefulWidget {
 
 class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
   int _selectedIndex = 0;
-  ProfileEntity _profile = ProfileModel.defaultForRole(AppConstants.roleKitchen);
+  ProfileEntity _profile = ProfileModel.defaultForRole(
+    AppConstants.roleKitchen,
+  );
 
   bool _isLoadingData = true;
   _KitchenCookingTarget? _cookingTarget;
@@ -63,10 +65,7 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
   }
 
   Future<void> _loadInitialData() async {
-    await Future.wait([
-      _loadProfile(),
-      _loadDashboardData(),
-    ]);
+    await Future.wait([_loadProfile(), _loadDashboardData()]);
   }
 
   Future<void> _loadProfile() async {
@@ -91,7 +90,7 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
       final client = SupabaseService.client;
 
       // 1. Ambil master data pendukung (contacts, products, units) untuk pemetaan relasi
-     final results = await Future.wait([
+      final results = await Future.wait([
         client
             .from(SupabaseTables.transactions)
             .select(
@@ -133,7 +132,9 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
       for (final c in contactRows) {
         final id = _toInt(c['id']);
         if (id != null) {
-          final business = (c['supplier_business_name'] ?? '').toString().trim();
+          final business = (c['supplier_business_name'] ?? '')
+              .toString()
+              .trim();
           final person = (c['name'] ?? '').toString().trim();
           contactMap[id] = business.isNotEmpty
               ? business
@@ -166,11 +167,13 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
       final linesByTx = <int, List<String>>{};
       if (txIds.isNotEmpty) {
         final lineRows = List.from(
-        await client
-            .from(SupabaseTables.purchaseLines)
-            .select('transaction_id, product_id, quantity, po_quantity_purchased')
-            .inFilter('transaction_id', txIds),
-      );
+          await client
+              .from(SupabaseTables.purchaseLines)
+              .select(
+                'transaction_id, product_id, quantity, po_quantity_purchased',
+              )
+              .inFilter('transaction_id', txIds),
+        );
 
         for (final line in lineRows) {
           final txId = _toInt(line['transaction_id']);
@@ -197,8 +200,9 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
       for (final tx in txRows) {
         final id = _toInt(tx['id']) ?? 0;
         final status = (tx['status'] ?? '').toString().toLowerCase();
-        final shippingStatus =
-            (tx['shipping_status'] ?? '').toString().toLowerCase();
+        final shippingStatus = (tx['shipping_status'] ?? '')
+            .toString()
+            .toLowerCase();
 
         final refNo = (tx['ref_no'] ?? '').toString().trim();
         final invoiceNo = (tx['invoice_no'] ?? '').toString().trim();
@@ -219,7 +223,8 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
         final isAlreadyCompleted =
             status == 'received' || shippingStatus == 'delivered';
 
-        final rawDate = (tx['transaction_date'] ?? tx['created_at'] ?? '').toString();
+        final rawDate = (tx['transaction_date'] ?? tx['created_at'] ?? '')
+            .toString();
         final formattedDate = _formatDateTime(rawDate);
 
         if (isAlreadyCompleted) {
@@ -265,7 +270,8 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
         final menuName = (prod?['name'] ?? 'Menu Produksi Dapur').toString();
 
         final subUnitId = _toInt(recipe['sub_unit_id']);
-        final unitText = subUnitId != null && (unitMap[subUnitId] ?? '').isNotEmpty
+        final unitText =
+            subUnitId != null && (unitMap[subUnitId] ?? '').isNotEmpty
             ? unitMap[subUnitId]!
             : 'Porsi';
         final qtyText = _formatNumber(recipe['total_quantity'] ?? 0);
@@ -307,8 +313,18 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
     final dt = DateTime.tryParse(isoString)?.toLocal();
     if (dt == null) return '-';
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
     ];
     final hour = dt.hour.toString().padLeft(2, '0');
     final minute = dt.minute.toString().padLeft(2, '0');
@@ -317,66 +333,49 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final unitSubtitle = (_profile.entityCode != null &&
-            _profile.entityCode!.trim().isNotEmpty)
+    final unitSubtitle =
+        (_profile.entityCode != null && _profile.entityCode!.trim().isNotEmpty)
         ? 'Unit: ${_profile.entityCode}'
         : 'Mitra Dapur MBG';
 
     return Scaffold(
-      appBar: AppBar(
-        leading: _selectedIndex == 0
-            ? Padding(
-                padding: const EdgeInsets.all(8),
-                child: InkWell(
-                  onTap: () => setState(() => _selectedIndex = 2),
-                  borderRadius: BorderRadius.circular(20),
-                  child: CircleAvatar(
-                    backgroundColor: AppColors.primaryNavy,
-                    backgroundImage:
-                        (_profile.photoUrl != null && _profile.photoUrl!.isNotEmpty)
-                            ? NetworkImage(_profile.photoUrl!)
-                            : null,
-                    child: (_profile.photoUrl != null && _profile.photoUrl!.isNotEmpty)
-                        ? null
-                        : const Icon(Icons.person, color: Colors.white),
-                  ),
-                ),
-              )
-            : null,
-        title: _selectedIndex == 0
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _profile.fullName,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    unitSubtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary.withValues(alpha: 0.8),
-                    ),
-                  ),
-                ],
-              )
-            : Text(
+      backgroundColor: AppColors.background,
+      appBar: _selectedIndex == 0
+          ? null
+          : AppBar(
+              toolbarHeight: 72,
+              title: Text(
                 _selectedIndex == 1 ? 'Riwayat Penerimaan' : 'Profil',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
-      ),
-      body: _buildBody(),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (index) => setState(() => _selectedIndex = index),
-        selectedItemColor: AppColors.primaryNavy,
-        unselectedItemColor: AppColors.textSecondary,
-        type: BottomNavigationBarType.fixed,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Beranda'),
-          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'Riwayat'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
-        ],
+            ),
+      body: _selectedIndex == 0 ? _buildHome(unitSubtitle) : _buildBody(),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: AppColors.divider)),
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _selectedIndex,
+          onTap: (index) => setState(() => _selectedIndex = index),
+          selectedItemColor: AppColors.primaryNavy,
+          unselectedItemColor: AppColors.textSecondary,
+          type: BottomNavigationBarType.fixed,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_rounded),
+              label: 'Beranda',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.history_rounded),
+              label: 'Riwayat',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_rounded),
+              label: 'Profil',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -384,7 +383,12 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
   Widget _buildBody() {
     switch (_selectedIndex) {
       case 0:
-        return _buildHome();
+        return _buildHome(
+          (_profile.entityCode != null &&
+                  _profile.entityCode!.trim().isNotEmpty)
+              ? 'Unit: ${_profile.entityCode}'
+              : 'Mitra Dapur MBG',
+        );
       case 1:
         return _buildHistory();
       case 2:
@@ -394,11 +398,11 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
           },
         );
       default:
-        return _buildHome();
+        return _buildHome('Mitra Dapur MBG');
     }
   }
 
-  Widget _buildHome() {
+  Widget _buildHome(String unitSubtitle) {
     final pendingCount = _activeDeliveries.length;
     final statusBahanText = pendingCount > 0
         ? 'Status Bahan: Menunggu $pendingCount pengiriman supplier'
@@ -408,237 +412,366 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
       onRefresh: _loadDashboardData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Status Produksi Masak
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
-                borderRadius: BorderRadius.circular(16),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+              decoration: const BoxDecoration(
+                color: AppColors.primaryNavy,
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(24),
+                  bottomRight: Radius.circular(24),
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Target Masak Dapur',
-                        style: TextStyle(color: Colors.white70, fontSize: 13),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.accentAmber,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          _cookingTarget?.portionLabel ?? 'Belum Diatur',
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _cookingTarget != null
-                        ? 'Menu: ${_cookingTarget!.menuName}'
-                        : 'Menu: Belum ada jadwal produksi',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    statusBahanText,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Menu Aksi Cepat
-            Text('Aksi Cepat Dapur', style: AppTextStyles.headingSmall),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildActionCard(
-                    title: 'Katalog Bahan',
-                    icon: Icons.inventory_2_outlined,
-                    color: AppColors.primaryNavy,
-                    onTap: () => context.push('/kitchen/catalog'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildActionCard(
-                    title: 'Buat PO',
-                    icon: Icons.add_shopping_cart,
-                    color: AppColors.accentAmber,
-                    onTap: () async {
-                      await context.push('/kitchen/purchase-order');
-                      _loadDashboardData();
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _buildActionCard(
-              title: 'Konfirmasi Penerimaan Barang',
-              subtitle: 'Verifikasi surat jalan kurir & timbangan di lokasi',
-              icon: Icons.assignment_turned_in_outlined,
-              color: AppColors.successGreen,
-              onTap: () async {
-                await context.push('/kitchen/receipt-confirmation');
-                _loadDashboardData();
-              },
-            ),
-            const SizedBox(height: 24),
-
-            // Pengiriman Aktif
-            Text('Status Pengiriman Berjalan', style: AppTextStyles.headingSmall),
-            const SizedBox(height: 12),
-            if (_isLoadingData)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: CircularProgressIndicator(),
-                ),
-              )
-            else if (_activeDeliveries.isEmpty)
-              CustomCard(
+              child: SafeArea(
+                bottom: false,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Belum ada pengiriman berjalan',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
+                    Row(
+                      children: [
+                        InkWell(
+                          onTap: () => setState(() => _selectedIndex = 2),
+                          borderRadius: BorderRadius.circular(20),
+                          child: CircleAvatar(
+                            radius: 20,
+                            backgroundColor: AppColors.darkNavy,
+                            backgroundImage:
+                                (_profile.photoUrl != null &&
+                                    _profile.photoUrl!.isNotEmpty)
+                                ? NetworkImage(_profile.photoUrl!)
+                                : null,
+                            child:
+                                (_profile.photoUrl != null &&
+                                    _profile.photoUrl!.isNotEmpty)
+                                ? null
+                                : Text(
+                                    _profile.fullName.isNotEmpty
+                                        ? _profile.fullName[0].toUpperCase()
+                                        : 'D',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _profile.fullName.isNotEmpty
+                                    ? _profile.fullName
+                                    : 'Dapur MBG',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                unitSubtitle,
+                                style: const TextStyle(
+                                  color: Color(0xFFD7DCF7),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: AppColors.darkNavy,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: const Icon(
+                            Icons.notifications_none_rounded,
+                            color: Color(0xFFD7DCF7),
+                            size: 20,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Pesanan bahan baku yang sedang diproses atau dikirim oleh supplier akan tampil di sini.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
+                    const SizedBox(height: 18),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.darkNavy,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.white12),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () async {
-                          await context.push('/kitchen/purchase-order');
-                          _loadDashboardData();
-                        },
-                        child: const Text('+ Buat PO Baru'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Target Masak Dapur',
+                                style: TextStyle(
+                                  color: Color(0xFFD7DCF7),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accentAmber,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  _cookingTarget?.portionLabel ??
+                                      'Belum Diatur',
+                                  style: const TextStyle(
+                                    color: Color(0xFF291800),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _cookingTarget != null
+                                ? 'Menu: ${_cookingTarget!.menuName}'
+                                : 'Menu: Belum ada jadwal produksi',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Container(height: 1, color: Colors.white12),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.inventory_2_outlined,
+                                color: Color(0xFFD7DCF7),
+                                size: 16,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  statusBahanText,
+                                  style: const TextStyle(
+                                    color: Color(0xFFD7DCF7),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              )
-            else
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _activeDeliveries.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final delivery = _activeDeliveries[index];
-                  return CustomCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              delivery.purchaseOrder,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.orange.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                delivery.statusLabel,
-                                style: const TextStyle(
-                                  color: Colors.orange,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Aksi Cepat Dapur', style: AppTextStyles.headingSmall),
+                  const SizedBox(height: 12),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildActionCard(
+                          title: 'Katalog Bahan',
+                          icon: Icons.inventory_2_outlined,
+                          color: AppColors.primaryNavy,
+                          onTap: () => context.push('/kitchen/catalog'),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Supplier: ${delivery.supplierName}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildActionCard(
+                          title: 'Buat PO',
+                          icon: Icons.add_shopping_cart,
+                          color: AppColors.accentAmber,
+                          onTap: () async {
+                            await context.push('/kitchen/purchase-order');
+                            _loadDashboardData();
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _buildActionCard(
+                    title: 'Konfirmasi Penerimaan Barang',
+                    subtitle:
+                        'Verifikasi surat jalan kurir & timbangan di lokasi',
+                    icon: Icons.assignment_turned_in_outlined,
+                    color: AppColors.successGreen,
+                    onTap: () async {
+                      await context.push('/kitchen/receipt-confirmation');
+                      _loadDashboardData();
+                    },
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Pengiriman Aktif
+                  Text(
+                    'Status Pengiriman Berjalan',
+                    style: AppTextStyles.headingSmall,
+                  ),
+                  const SizedBox(height: 12),
+                  if (_isLoadingData)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: CircularProgressIndicator(),
+                      ),
+                    )
+                  else if (_activeDeliveries.isEmpty)
+                    CustomCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Belum ada pengiriman berjalan',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Item: ${delivery.items}',
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                        const Divider(height: 20),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                delivery.timeInfo,
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Pesanan bahan baku yang sedang diproses atau dikirim oleh supplier akan tampil di sini.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () async {
+                                await context.push('/kitchen/purchase-order');
+                                _loadDashboardData();
+                              },
+                              child: const Text('+ Buat PO Baru'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: _activeDeliveries.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final delivery = _activeDeliveries[index];
+                        return CustomCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    delivery.purchaseOrder,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.orange.withValues(
+                                        alpha: 0.15,
+                                      ),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      delivery.statusLabel,
+                                      style: const TextStyle(
+                                        color: Colors.orange,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Supplier: ${delivery.supplierName}',
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   color: AppColors.textSecondary,
                                 ),
                               ),
-                            ),
-                            TextButton(
-                            onPressed: () async {
-                              await context.push(
-                                '/kitchen/receipt-confirmation?transactionId=${delivery.id}',
-                              );
-                              _loadDashboardData();
-                            },
-                            child: const Text('Konfirmasi Tiba >'),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Item: ${delivery.items}',
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                              const Divider(height: 20),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      delivery.timeInfo,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () async {
+                                      await context.push(
+                                        '/kitchen/receipt-confirmation?transactionId=${delivery.id}',
+                                      );
+                                      _loadDashboardData();
+                                    },
+                                    child: const Text('Konfirmasi Tiba >'),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
-                          ],
-                        ),
-                      ],
+                        );
+                      },
                     ),
-                  );
-                },
+                ],
               ),
+            ),
           ],
         ),
       ),
@@ -662,7 +795,10 @@ class _KitchenDashboardScreenState extends State<KitchenDashboardScreen> {
                 padding: EdgeInsets.all(24),
                 child: Text(
                   'Belum ada penerimaan bahan yang selesai',
-                  style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
             ),
