@@ -507,44 +507,111 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
     final order = _selectedOrder;
 
     return Scaffold(
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('Bukti Serah Terima (PoD)'),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.darkNavy,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0x33E0E0FF)),
+            ),
+            child: const Icon(Icons.arrow_back, size: 20, color: Colors.white),
+          ),
+          onPressed: () => context.pop(),
+        ),
+        titleSpacing: 4,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Bukti Serah Terima (PoD)',
+              style: TextStyle(
+                fontFamily: 'RedHatText',
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Unggah foto timbangan & surat jalan',
+              style: TextStyle(
+                fontFamily: 'InstrumentSans',
+                fontSize: 12,
+                color: Color(0xFFE0E0FF),
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _orders.isEmpty || order == null
               ? Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.fact_check_outlined,
-                          size: 48,
-                          color: AppColors.textSecondary,
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceSecondary,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(Icons.assignment_turned_in_outlined, size: 24, color: AppColors.textSecondary),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
                         const Text(
                           'Tidak ada pengiriman yang menunggu PoD',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                            fontFamily: 'InstrumentSans',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         const Text(
                           'Semua pesanan dari dapur sudah selesai dikonfirmasi.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontFamily: 'InstrumentSans',
+                            fontSize: 12,
                             color: AppColors.textSecondary,
+                            height: 1.5,
                           ),
                         ),
-                        const SizedBox(height: 20),
-                        ElevatedButton(
-                          onPressed: () => context.go('/supplier/dashboard'),
-                          child: const Text('Kembali ke Beranda'),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          height: 44,
+                          child: ElevatedButton(
+                            onPressed: () => context.go('/supplier/dashboard'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryNavy,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            child: const Text(
+                              'Kembali ke Beranda',
+                              style: TextStyle(
+                                fontFamily: 'InstrumentSans',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ),
