@@ -9,8 +9,9 @@ import 'package:posmbg_mobile/core/widgets/app_logo.dart';
 import 'package:posmbg_mobile/core/widgets/custom_button.dart';
 import 'package:posmbg_mobile/features/profile/data/datasources/profile_local_datasource.dart';
 import 'package:posmbg_mobile/features/profile/data/datasources/profile_remote_datasource.dart';
+import 'package:posmbg_mobile/features/profile/data/models/profile_model.dart';
 
-/// Layar Login dengan deteksi role (Dapur MBG / Supplier)
+/// Layar Login dengan deteksi peran otomatis dari Supabase (Dapur MBG / Supplier)
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -22,7 +23,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  String _selectedRole = AppConstants.roleKitchen;
   bool _obscurePassword = true;
   bool _isLoading = false;
 
@@ -43,7 +43,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final password = _passwordController.text;
 
     try {
-      String effectiveRole = _selectedRole;
       final localSource = ProfileLocalDataSource();
 
       if (!SupabaseService.isInitialized) {
@@ -55,28 +54,63 @@ class _LoginScreenState extends State<LoginScreen> {
         password: password,
       );
 
-      if (authRes.user == null) {
+      final user = authRes.user;
+      if (user == null) {
         throw Exception('Sesi user Supabase tidak terbentuk.');
       }
 
+      final metaRole = (user.userMetadata?['role'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+
       final remoteProfile = await ProfileRemoteDataSource().fetchCurrentProfile(
-        fallbackRole: _selectedRole,
+        fallbackRole: metaRole,
       );
 
+      final rawRole = (remoteProfile?.role ?? metaRole).trim().toLowerCase();
+      final kitchenRole = AppConstants.roleKitchen;
+      final supplierRole = AppConstants.roleSupplier;
+      final isKitchen = rawRole == kitchenRole.toLowerCase();
+      final isSupplier = rawRole == supplierRole.toLowerCase();
+
+      if (!isKitchen && !isSupplier) {
+        try {
+          await SupabaseService.client.auth.signOut();
+        } catch (_) {}
+        throw Exception(
+          'Peran akun belum terdaftar pada profil. Pastikan akun sudah memiliki peran Dapur MBG atau Supplier.',
+        );
+      }
+
+      final effectiveRole = isKitchen ? kitchenRole : supplierRole;
+
       if (remoteProfile != null) {
-        effectiveRole = remoteProfile.role;
         await localSource.cacheProfile(remoteProfile);
+      } else {
+        final base = ProfileModel.defaultForRole(effectiveRole);
+        final fallbackProfile = ProfileModel.fromEntity(
+          base.copyWith(
+            fullName: (user.userMetadata?['full_name'] ?? '').toString().trim(),
+            email: user.email ?? email,
+            phone: (user.userMetadata?['phone'] ?? '').toString().trim(),
+            entityCode: '',
+            address: '',
+          ),
+        );
+        await localSource.cacheProfile(fallbackProfile);
       }
 
       if (!mounted) return;
+      final roleLabel = isKitchen ? 'Dapur MBG' : 'Supplier';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Login Supabase aktif: ${authRes.user!.email}'),
+          content: Text('Berhasil masuk sebagai $roleLabel (${user.email})'),
           backgroundColor: Colors.green.shade700,
         ),
       );
 
-      if (effectiveRole == AppConstants.roleKitchen) {
+      if (isKitchen) {
         context.go('/kitchen/dashboard');
       } else {
         context.go('/supplier/dashboard');
@@ -172,38 +206,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Pilih peran',
-                        style: AppTextStyles.headingSmall.copyWith(
-                          fontSize: 16,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Sesuaikan akses dengan peran operasional Anda.',
-                        style: AppTextStyles.bodySmall,
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildRoleSelector(
-                              title: 'Dapur MBG',
-                              icon: Icons.restaurant_rounded,
-                              role: AppConstants.roleKitchen,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _buildRoleSelector(
-                              title: 'Supplier',
-                              icon: Icons.local_shipping_rounded,
-                              role: AppConstants.roleSupplier,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
                       TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
@@ -249,9 +251,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 22),
                       CustomButton(
-                        label: _isLoading
-                            ? 'Memproses...'
-                            : 'Masuk sebagai ${_selectedRole == AppConstants.roleKitchen ? "Dapur MBG" : "Supplier"}',
+                        label: _isLoading ? 'Memproses...' : 'Masuk',
                         onPressed: _handleLogin,
                       ),
                     ],
@@ -281,55 +281,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRoleSelector({
-    required String title,
-    required IconData icon,
-    required String role,
-  }) {
-    final isSelected = _selectedRole == role;
-    return InkWell(
-      onTap: () => setState(() => _selectedRole = role),
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primaryNavy.withValues(alpha: 0.06)
-              : AppColors.surfaceSecondary,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? AppColors.primaryNavy : AppColors.border,
-            width: isSelected ? 1.6 : 1,
-          ),
-        ),
-        child: Column(
-          children: [
-            Icon(
-              icon,
-              size: 22,
-              color: isSelected
-                  ? AppColors.primaryNavy
-                  : AppColors.textSecondary,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: isSelected
-                    ? AppColors.primaryNavy
-                    : AppColors.textSecondary,
-              ),
-            ),
-          ],
         ),
       ),
     );
