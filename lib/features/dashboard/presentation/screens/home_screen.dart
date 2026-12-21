@@ -7,12 +7,9 @@ import 'package:posmbg_mobile/core/theme/app_colors.dart';
 import 'package:posmbg_mobile/core/widgets/app_logo.dart';
 import 'package:posmbg_mobile/features/profile/data/datasources/profile_local_datasource.dart';
 import 'package:posmbg_mobile/features/profile/data/datasources/profile_remote_datasource.dart';
+import 'package:posmbg_mobile/features/profile/data/models/profile_model.dart';
 
-/// Halaman Home / Welcoming Onboarding SPPGIndonesia Mobile
-/// Terdiri dari 3 halaman swipeable:
-/// - Slide 1: Welcome & Overview Ekosistem MBG
-/// - Slide 2: Sinergi 2 Aktor Lapangan (Dapur MBG & Supplier)
-/// - Slide 3: Form Login Langsung dengan tautan ke pendaftaran (Sign Up)
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -23,11 +20,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final PageController _pageController = PageController();
 
-  // Form state untuk Slide 3 (Form Login)
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  String _selectedRole = AppConstants.roleKitchen;
   bool _obscurePassword = true;
   bool _isLoading = false;
 
@@ -57,26 +52,75 @@ class _HomeScreenState extends State<HomeScreen> {
     final password = _passwordController.text;
 
     try {
-      String effectiveRole = _selectedRole;
       final localSource = ProfileLocalDataSource();
 
       if (!SupabaseService.isInitialized) {
         throw Exception('Koneksi Supabase belum siap. Periksa file .env');
       }
 
-      await SupabaseService.signIn(email: email, password: password);
-
-      final remoteProfile = await ProfileRemoteDataSource().fetchCurrentProfile(
-        fallbackRole: _selectedRole,
+      final authRes = await SupabaseService.signIn(
+        email: email,
+        password: password,
       );
 
+      final user = authRes.user;
+      if (user == null) {
+        throw Exception('Sesi user Supabase tidak terbentuk.');
+      }
+
+      final metaRole = (user.userMetadata?['role'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+
+      final remoteProfile = await ProfileRemoteDataSource().fetchCurrentProfile(
+        fallbackRole: metaRole,
+      );
+
+      final profileRole = (remoteProfile?.role ?? '').trim().toLowerCase();
+      final rawRole = profileRole.isNotEmpty ? profileRole : metaRole;
+      final isKitchen = rawRole == AppConstants.roleKitchen.toLowerCase();
+      final isSupplier = rawRole == AppConstants.roleSupplier.toLowerCase();
+
+      if (!isKitchen && !isSupplier) {
+        try {
+          await SupabaseService.client.auth.signOut();
+        } catch (_) {}
+        throw Exception(
+          'Peran akun belum terdaftar pada profil. Pastikan akun sudah memiliki peran Dapur MBG atau Supplier.',
+        );
+      }
+
+      final effectiveRole = isKitchen
+          ? AppConstants.roleKitchen
+          : AppConstants.roleSupplier;
+
       if (remoteProfile != null) {
-        effectiveRole = remoteProfile.role;
         await localSource.cacheProfile(remoteProfile);
+      } else {
+        final base = ProfileModel.defaultForRole(effectiveRole);
+        final fallbackProfile = ProfileModel.fromEntity(
+          base.copyWith(
+            fullName: (user.userMetadata?['full_name'] ?? '').toString().trim(),
+            email: user.email ?? email,
+            phone: (user.userMetadata?['phone'] ?? '').toString().trim(),
+            entityCode: '',
+            address: '',
+          ),
+        );
+        await localSource.cacheProfile(fallbackProfile);
       }
 
       if (!mounted) return;
-      if (effectiveRole == AppConstants.roleKitchen) {
+      final roleLabel = isKitchen ? 'Dapur MBG' : 'Supplier';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Berhasil masuk sebagai $roleLabel (${user.email})'),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+
+      if (isKitchen) {
         context.go('/kitchen/dashboard');
       } else {
         context.go('/supplier/dashboard');
@@ -102,19 +146,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _fillDemoAccount(String role) {
-    setState(() {
-      _selectedRole = role;
-      if (role == AppConstants.roleKitchen) {
-        _emailController.text = 'dapur.sentra@sppg.id';
-        _passwordController.text = 'password123';
-      } else {
-        _emailController.text = 'supplier.berkah@sppg.id';
-        _passwordController.text = 'password123';
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -133,7 +164,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ---------- Shared brand header (Stitch navy band) ----------
   Widget _buildBrandHeader({
     required String eyebrow,
     required String title,
@@ -204,7 +234,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         SizedBox(width: 4),
-                        Icon(Icons.chevron_right, size: 16, color: Color(0xFFE0E0FF)),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 16,
+                          color: Color(0xFFE0E0FF),
+                        ),
                       ],
                     ),
                   ),
@@ -225,9 +259,9 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 8),
           Text(
             title,
-            style: TextStyle(
+            style: const TextStyle(
               fontFamily: 'RedHatText',
-              fontSize: compact ? 20 : 20,
+              fontSize: 20,
               fontWeight: FontWeight.w700,
               color: Colors.white,
               height: 1.4,
@@ -288,7 +322,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 foregroundColor: Colors.white,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -312,9 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // SLIDE 1: WELCOME & OVERVIEW MBG (Stitch 1:1)
-  // ==========================================
+
   Widget _buildSlide1Welcome() {
     return Column(
       children: [
@@ -364,13 +398,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 _buildOnboardingListItem(
                   icon: Icons.local_shipping_outlined,
                   title: 'Real-Time Tracking',
-                  subtitle: 'Pantau status pengantaran dari gudang supplier hingga dapur',
+                  subtitle:
+                      'Pantau status pengantaran dari gudang supplier hingga dapur',
                 ),
                 const Divider(height: 1, color: AppColors.divider),
                 _buildOnboardingListItem(
                   icon: Icons.scale_outlined,
                   title: 'Cek Timbangan',
-                  subtitle: 'Verifikasi berat fisik dan bukti serah terima di lokasi',
+                  subtitle:
+                      'Verifikasi berat fisik dan bukti serah terima di lokasi',
                 ),
                 const Divider(height: 1, color: AppColors.divider),
                 _buildOnboardingListItem(
@@ -445,9 +481,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // SLIDE 2: SINERGI 2 ROLE LAPANGAN (Stitch 1:1)
-  // ==========================================
   Widget _buildSlide2Features() {
     return Column(
       children: [
@@ -556,7 +589,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   const Padding(
                     padding: EdgeInsets.only(top: 2),
-                    child: Icon(Icons.check, size: 16, color: AppColors.primaryNavy),
+                    child: Icon(
+                      Icons.check,
+                      size: 16,
+                      color: AppColors.primaryNavy,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -579,9 +616,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // SLIDE 3: FORM LOGIN (Stitch 1:1, logic preserved)
-  // ==========================================
   Widget _buildSlide3Login() {
     return Column(
       children: [
@@ -590,20 +624,20 @@ class _HomeScreenState extends State<HomeScreen> {
           width: double.infinity,
           color: AppColors.primaryNavy,
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-          child: Column(
+          child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const AppLogo(
+                  AppLogo(
                     size: 72,
                     borderRadius: 10,
                     border: Border.fromBorderSide(
                       BorderSide(color: Color(0x33E0E0FF)),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  const Column(
+                  SizedBox(width: 8),
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
@@ -630,8 +664,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
-              const Text(
+              SizedBox(height: 24),
+              Text(
                 'PORTAL OPERASIONAL',
                 style: TextStyle(
                   fontFamily: 'InstrumentSans',
@@ -641,8 +675,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   letterSpacing: 0.8,
                 ),
               ),
-              const SizedBox(height: 4),
-              const Text(
+              SizedBox(height: 4),
+              Text(
                 'Masuk ke Akun Anda',
                 style: TextStyle(
                   fontFamily: 'RedHatText',
@@ -653,8 +687,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   letterSpacing: -0.2,
                 ),
               ),
-              const SizedBox(height: 4),
-              const Text(
+              SizedBox(height: 4),
+              Text(
                 'Masukkan email dan kata sandi untuk mengakses dashboard operasional.',
                 style: TextStyle(
                   fontFamily: 'InstrumentSans',
@@ -677,38 +711,6 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Role selector (kept for logic; styled native/compact)
-                  const Text(
-                    'Pilih Peran',
-                    style: TextStyle(
-                      fontFamily: 'InstrumentSans',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildRoleChip(
-                          label: 'Dapur MBG',
-                          icon: Icons.restaurant_outlined,
-                          role: AppConstants.roleKitchen,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _buildRoleChip(
-                          label: 'Supplier',
-                          icon: Icons.local_shipping_outlined,
-                          role: AppConstants.roleSupplier,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
                   // Email
                   const Text(
                     'Email Akun',
@@ -730,11 +732,21 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     decoration: InputDecoration(
                       hintText: 'nama@sppg.id',
-                      hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
-                      prefixIcon: const Icon(Icons.mail_outline, size: 18, color: AppColors.textMuted),
+                      hintStyle: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 14,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.mail_outline,
+                        size: 18,
+                        color: AppColors.textMuted,
+                      ),
                       filled: true,
                       fillColor: AppColors.surfaceSecondary,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: const BorderSide(color: AppColors.divider),
@@ -745,7 +757,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.primaryNavy, width: 1),
+                        borderSide: const BorderSide(
+                          color: AppColors.primaryNavy,
+                          width: 1,
+                        ),
                       ),
                     ),
                     validator: (val) {
@@ -778,11 +793,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     decoration: InputDecoration(
                       hintText: 'Masukkan kata sandi',
-                      hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
-                      prefixIcon: const Icon(Icons.lock_outline, size: 18, color: AppColors.textMuted),
+                      hintStyle: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 14,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.lock_outline,
+                        size: 18,
+                        color: AppColors.textMuted,
+                      ),
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                          _obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
                           size: 18,
                           color: AppColors.textMuted,
                         ),
@@ -792,7 +816,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       filled: true,
                       fillColor: AppColors.surfaceSecondary,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: const BorderSide(color: AppColors.divider),
@@ -803,7 +830,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.primaryNavy, width: 1),
+                        borderSide: const BorderSide(
+                          color: AppColors.primaryNavy,
+                          width: 1,
+                        ),
                       ),
                     ),
                     validator: (val) {
@@ -824,13 +854,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         backgroundColor: AppColors.primaryNavy,
                         foregroundColor: Colors.white,
                         elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       child: _isLoading
                           ? const SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
                             )
                           : const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -883,64 +918,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
 
-                  const SizedBox(height: 20),
-                  const Divider(height: 1, color: AppColors.divider),
-                  const SizedBox(height: 12),
-
-                  // Demo helper (kept, discreet)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceSecondary,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.divider),
-                    ),
-                    child: Column(
-                      children: [
-                        const Text(
-                          'Akses Demo Pengujian',
-                          style: TextStyle(
-                            fontFamily: 'InstrumentSans',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () => _fillDemoAccount(AppConstants.roleKitchen),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.primaryNavy,
-                                  side: const BorderSide(color: AppColors.divider),
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                ),
-                                child: const Text('Akun Dapur', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () => _fillDemoAccount(AppConstants.roleSupplier),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.primaryNavy,
-                                  side: const BorderSide(color: AppColors.divider),
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                ),
-                                child: const Text('Akun Supplier', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 32),
                   const Text(
                     'SPPGIndonesia • Sistem Logistik Pangan Terintegrasi',
                     textAlign: TextAlign.center,
@@ -956,46 +934,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildRoleChip({
-    required String label,
-    required IconData icon,
-    required String role,
-  }) {
-    final selected = _selectedRole == role;
-    return InkWell(
-      onTap: () => setState(() => _selectedRole = role),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.primaryNavy : AppColors.surface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: selected ? AppColors.primaryNavy : AppColors.divider),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 16, color: selected ? Colors.white : AppColors.textSecondary),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'InstrumentSans',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : AppColors.textSecondary,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
