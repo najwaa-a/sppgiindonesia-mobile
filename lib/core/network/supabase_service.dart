@@ -15,7 +15,6 @@ class SupabaseService {
 
   static SupabaseClient get client => Supabase.instance.client;
 
-  // --- AUTHENTICATION ---
   static User? get currentUser => isInitialized ? client.auth.currentUser : null;
   static bool get isAuthenticated => currentUser != null;
 
