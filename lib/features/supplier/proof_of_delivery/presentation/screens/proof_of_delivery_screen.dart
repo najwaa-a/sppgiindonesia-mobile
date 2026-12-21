@@ -458,12 +458,24 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
       }
 
       // 3. Perbarui status transaksi menjadi received & delivered
+      //    sambil tetap menyimpan info kurir/armada sebelumnya jika ada
+      final currentTx = await client
+          .from(SupabaseTables.transactions)
+          .select('shipping_details')
+          .eq('id', order.id)
+          .maybeSingle();
+      final prevShip =
+          (currentTx?['shipping_details'] ?? '').toString().trim();
+      final mergedShippingDetails = prevShip.toLowerCase().startsWith('kurir:')
+          ? '${prevShip.split('|').first.split('•').first.trim()} | $podInfo'
+          : podInfo;
+
       await client
           .from(SupabaseTables.transactions)
           .update({
             'status': 'received',
             'shipping_status': 'delivered',
-            'shipping_details': podInfo,
+            'shipping_details': mergedShippingDetails,
           })
           .eq('id', order.id);
 
@@ -556,7 +568,10 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
           : _orders.isEmpty || order == null
               ? Center(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 32,
+                      vertical: 24,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -567,7 +582,11 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
                             color: AppColors.surfaceSecondary,
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.assignment_turned_in_outlined, size: 24, color: AppColors.textSecondary),
+                          child: const Icon(
+                            Icons.assignment_turned_in_outlined,
+                            size: 24,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                         const SizedBox(height: 16),
                         const Text(
@@ -600,8 +619,12 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
                               backgroundColor: AppColors.primaryNavy,
                               foregroundColor: Colors.white,
                               elevation: 0,
-                              padding: const EdgeInsets.symmetric(horizontal: 20),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                             child: const Text(
                               'Kembali ke Beranda',
