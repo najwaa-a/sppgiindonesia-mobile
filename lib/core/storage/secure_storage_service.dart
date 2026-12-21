@@ -1,7 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../constants/app_constants.dart';
 
-/// Service untuk menyimpan token dan data sensitif secara terenkripsi
 class SecureStorageService {
   final FlutterSecureStorage _storage;
 
