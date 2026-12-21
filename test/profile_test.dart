@@ -100,8 +100,15 @@ void main() {
 
       // Isi nama baru dan simpan
       await tester.enterText(nameField, 'Dapur MBG Banyumas 02');
-      await tester.ensureVisible(find.text('Simpan Perubahan'));
-      await tester.tap(find.text('Simpan Perubahan'));
+      await tester.pumpAndSettle();
+      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).clearSnackBars();
+      await tester.pump();
+      final saveButton = find.text('Simpan Perubahan');
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
+      await tester.pump(); // start async save
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
 
       expect(find.text('Profil berhasil diperbarui'), findsOneWidget);
