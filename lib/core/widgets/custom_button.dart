@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
-
-/// Tombol kustom yang konsisten dengan tema SPPGIndonesia
 class CustomButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
