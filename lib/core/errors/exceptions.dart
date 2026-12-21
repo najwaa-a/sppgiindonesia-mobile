@@ -1,4 +1,3 @@
-/// Exception dasar untuk layer data / network
 class ServerException implements Exception {
   final String message;
   final int? statusCode;
