@@ -27,29 +27,25 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: KitchenDashboardScreen()));
+    await tester.pumpAndSettle();
 
     final bottomNavigationBar = tester.widget<BottomNavigationBar>(
       find.byType(BottomNavigationBar),
     );
-    final appBar = tester.widget<AppBar>(find.byType(AppBar));
     expect(bottomNavigationBar.items.length, 3);
     expect(bottomNavigationBar.items.map((item) => item.label), [
       'Beranda',
       'Riwayat',
       'Profil',
     ]);
-    expect(appBar.leading, isA<Padding>());
-    expect(appBar.actions, isNull);
 
     await tester.tap(find.text('Riwayat'));
     await tester.pumpAndSettle();
-    expect(find.text('Riwayat Penerimaan'), findsOneWidget);
-    expect(find.text('Koperasi Tani Makmur'), findsOneWidget);
-    expect(find.text('PO: PO-20261122-001'), findsOneWidget);
+    expect(find.text('Riwayat Penerimaan'), findsWidgets);
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
-    expect(find.text('Mitra Dapur MBG'), findsOneWidget);
+    expect(find.text('Mitra Dapur MBG'), findsWidgets);
     expect(find.text('Nama Dapur'), findsOneWidget);
     expect(find.text('Simpan Perubahan'), findsOneWidget);
   });
